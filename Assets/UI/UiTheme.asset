@@ -12,15 +12,35 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cdcb2009c767db24d9a48edf32e1641d, type: 3}
   m_Name: UiTheme
   m_EditorClassIdentifier: 
+  version: 2
   displayFont: {fileID: 11400000, guid: dbbc7fe496260e34ba4a84cabe40bf1f, type: 2}
+  punchFont: {fileID: 11400000, guid: c229e4a264d6dcb4288fed92c3cde046, type: 2}
   bodyFont: {fileID: 11400000, guid: 04ce14d78e0e9b845ba77b002cdb8a12, type: 2}
   logoFont: {fileID: 11400000, guid: 020028a74254bde42810a6a0e9fbbf98, type: 2}
   displayShadowMaterial: {fileID: 2100000, guid: 99e500a7c2fb51b438c10958e1f49c0d, type: 2}
-  ink: {r: 0.043137256, g: 0.043137256, b: 0.07058824, a: 1}
-  paper: {r: 0.9607843, g: 0.9607843, b: 0.9411765, a: 1}
+  displayOutlineMaterial: {fileID: 2100000, guid: 55a30a79006a7a54baaa510dd55e9b34, type: 2}
+  logoMaterial: {fileID: 2100000, guid: 2f1bdff86f214ec409348dc88c55de50, type: 2}
+  ink: {r: 0.047058824, g: 0.039215688, b: 0.101960786, a: 1}
+  paper: {r: 0.9647059, g: 0.9490196, b: 0.91764706, a: 1}
+  ground: {r: 0.11764706, g: 0.05490196, b: 0.2901961, a: 1}
+  groundLight: {r: 0.23921569, g: 0.101960786, b: 0.5803922, a: 1}
   accent: {r: 1, g: 0.18039216, b: 0.53333336, a: 1}
   accentAlt: {r: 0.09803922, g: 0.8901961, b: 1, a: 1}
   highlight: {r: 1, g: 0.9019608, b: 0, a: 1}
-  dim: {r: 0.023529412, g: 0.023529412, b: 0.047058824, a: 0.95686275}
+  dim: {r: 0.11764706, g: 0.05490196, b: 0.2901961, a: 0.92156863}
+  sizeHero: 200
+  sizeTitle: 120
+  sizeItem: 92
+  sizeHeading: 60
+  sizeLabel: 38
+  sizeBody: 30
+  sizeCaption: 24
+  sizeMin: 22
   slant: 0.25
   tilt: 4
+  shadowOffset: {x: 10, y: -10}
+  safeX: 96
+  safeY: 54
+  cascadeStep: {x: 40, y: -112}
+  enterDuration: 0.28
+  stagger: 0.07

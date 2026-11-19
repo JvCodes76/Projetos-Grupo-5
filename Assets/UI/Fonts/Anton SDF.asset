@@ -158,7 +158,7 @@ MonoBehaviour:
   normalSpacingOffset: 0
   boldStyle: 0.75
   boldSpacing: 7
-  italicStyle: 35
+  italicStyle: 25
   tabSize: 10
   m_fontInfo:
     Name: 

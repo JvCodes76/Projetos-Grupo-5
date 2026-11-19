@@ -57,7 +57,8 @@ public static class MenuUi
         tmp.text = text;
         tmp.fontSize = size;
         tmp.enableAutoSizing = true;
-        tmp.fontSizeMin = size * 0.5f;
+        // Encolhe pouco: com a escala dos painéis (≈1,4×), 80 % ainda fica acima do piso de 22 px do guideline.
+        tmp.fontSizeMin = size * 0.8f;
         tmp.fontSizeMax = size;
         tmp.color = color;
         tmp.alignment = alignment;
@@ -65,11 +66,41 @@ public static class MenuUi
         return tmp;
     }
 
-    /// <summary>Título de painel: usa a fonte de títulos do estilo, quando houver.</summary>
+    /// <summary>
+    /// Título de painel: usa a fonte de títulos do estilo, quando houver. No kit inclinado vira uma etiqueta: placa de
+    /// destaque atrás e texto escuro alinhado à esquerda (designGuideline.md §6.6). Devolve o texto, que é o filho
+    /// posicionado pelo layout; a placa é um irmão fora do layout, presa ao topo do pai.
+    /// </summary>
     public static TextMeshProUGUI Title(Transform parent, string text, MenuStyle style)
     {
-        TextMeshProUGUI tmp = Text(parent, text, style, style.TitleSize, style.TextColor);
+        if (!style.Kinetic)
+        {
+            TextMeshProUGUI plain = Text(parent, text, style, style.TitleSize, style.TextColor);
+            if (style.TitleFont != null) plain.font = style.TitleFont;
+            return plain;
+        }
+
+        const float padLeft = 28f;
+        float height = style.TitleSize * 1.5f;
+
+        RectTransform tag = Rect("Etiqueta", parent);
+        tag.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+        tag.anchorMin = tag.anchorMax = new Vector2(0f, 1f);
+        tag.pivot = new Vector2(0f, 1f);
+        var slab = tag.gameObject.AddComponent<UiSlant>();
+        slab.color = style.AccentColor;
+        slab.Skew = height * style.Slant;
+        slab.ShadowOffset = new Vector2(6f, -6f);
+        slab.ShadowColor = style.InkColor;
+        slab.raycastTarget = false;
+
+        TextMeshProUGUI tmp = Text(parent, text, style, style.TitleSize, style.InkColor, TextAlignmentOptions.MidlineLeft);
         if (style.TitleFont != null) tmp.font = style.TitleFont;
+        tmp.margin = new Vector4(padLeft, 0f, 0f, 0f);
+
+        float width = tmp.GetPreferredValues(text, 4000f, height).x + padLeft + height;
+        tag.sizeDelta = new Vector2(width, height);
+        tag.anchoredPosition = new Vector2(-8f, 0f);
         return tmp;
     }
 
@@ -112,10 +143,12 @@ public static class MenuUi
         if (style.TitleFont != null) text.font = style.TitleFont;
         Stretch((RectTransform)text.transform, 6f);
 
+        // Seleção do kit: placa clara com texto escuro (o mesmo par do estilhaço das listas), sem deslocamento
+        // porque as células vivem numa grade.
         var skin = rt.gameObject.AddComponent<UiSlantButton>();
         skin.Bind(button, visual, plate, text, null);
-        skin.SetColors(style.InkColor, style.AccentColor, style.PaperColor, style.InkColor);
-        skin.SetMotion(1.04f, Vector2.zero, 0f);
+        skin.SetColors(style.InkColor, style.PaperColor, style.PaperColor, style.InkColor);
+        skin.SetMotion(1.05f, Vector2.zero, 0f, 0.04f);
 
         // A inclinação depende da altura final da linha, que só existe depois do layout: usa a altura mínima da linha.
         var parentElement = parent.GetComponent<LayoutElement>();
@@ -146,6 +179,8 @@ public static class MenuUi
         if (element == null) element = cell.gameObject.AddComponent<LayoutElement>();
         element.flexibleWidth = flexibleWidth;
         element.minWidth = 0f;
+        // Largura só pelos pesos: sem isto, a largura natural do rótulo empurra as células e as colunas desalinham.
+        element.preferredWidth = 0f;
         return element;
     }
 

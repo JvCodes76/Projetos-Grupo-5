@@ -27,11 +27,14 @@ public class LevelResultView : MonoBehaviour
     [Tooltip("Cores na ordem C, B, A, S (mesma ordem de PerformanceGrade).")]
     [SerializeField] private Color[] gradeColors = new Color[4];
 
+    [Tooltip("Opcional. Placa do carimbo (estrela): se atribuída, ela recebe a cor da nota e a letra mantém a cor do Editor.")]
+    [SerializeField] private Graphic gradePlate;
+
     [Header("Botão")]
     [Tooltip("Obrigatório. Avança do resultado da fase (LevelResultDismissed).")]
     [SerializeField] private Button continueButton;
 
-    [Tooltip("Opcional. Texto do botão: \"Continuar\" ou \"Ver resultado\" na última fase.")]
+    [Tooltip("Opcional. Texto do botão: \"CONTINUAR\" ou \"VER RESULTADO\" na última fase.")]
     [SerializeField] private TextMeshProUGUI continueLabel;
 
     private int levelCount;
@@ -89,12 +92,12 @@ public class LevelResultView : MonoBehaviour
 
         if (targetText != null)
         {
-            targetText.text = $"Alvo {TimeFormat.Format(result.TargetTime)}";
+            targetText.text = $"ALVO {TimeFormat.Format(result.TargetTime)}";
         }
 
         if (limitText != null)
         {
-            limitText.text = $"Limite {TimeFormat.Format(result.EffectiveTimeLimit)}";
+            limitText.text = $"LIMITE {TimeFormat.Format(result.EffectiveTimeLimit)}";
         }
 
         if (gradeText != null)
@@ -103,14 +106,21 @@ public class LevelResultView : MonoBehaviour
             int gradeIndex = (int)result.Grade;
             if (gradeColors != null && gradeIndex >= 0 && gradeIndex < gradeColors.Length)
             {
-                gradeText.color = gradeColors[gradeIndex];
+                if (gradePlate != null)
+                {
+                    gradePlate.color = gradeColors[gradeIndex];
+                }
+                else
+                {
+                    gradeText.color = gradeColors[gradeIndex];
+                }
             }
         }
 
         if (continueLabel != null)
         {
             bool isLastLevel = levelCount > 0 && result.LevelIndex >= levelCount - 1;
-            continueLabel.text = isLastLevel ? "Ver resultado" : "Continuar";
+            continueLabel.text = isLastLevel ? "VER RESULTADO" : "CONTINUAR";
         }
 
         if (continueButton != null)

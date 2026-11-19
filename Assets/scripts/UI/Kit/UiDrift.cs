@@ -60,6 +60,15 @@ public sealed class UiDrift : MonoBehaviour
 
     private void Update()
     {
+        // Movimento da UI reduzido: fica parado na pose do Editor.
+        if (UiMotion.Reduced)
+        {
+            rect.anchoredPosition = restPosition;
+            rect.localScale = restScale;
+            rect.localRotation = Quaternion.Euler(0f, 0f, restAngle);
+            return;
+        }
+
         float t = (Time.unscaledTime * speed + phase) * (Mathf.PI * 2f);
         float s = Mathf.Sin(t);
 

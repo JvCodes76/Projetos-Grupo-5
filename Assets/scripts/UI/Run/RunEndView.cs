@@ -44,6 +44,9 @@ public class RunEndView : MonoBehaviour
     [SerializeField] private Color victoryColor = Color.white;
     [SerializeField] private Color defeatColor = Color.white;
 
+    [Tooltip("Opcional. Gráficos que recebem a cor do desfecho junto com o título (ex.: sombra da faixa da manchete).")]
+    [SerializeField] private Graphic[] outcomeTinted = new Graphic[0];
+
     [Tooltip("Segundos (tempo real) de espera antes de mostrar a tela na derrota. A vitória mostra na hora.")]
     [SerializeField] private float defeatShowDelay = 1.2f;
 
@@ -133,8 +136,21 @@ public class RunEndView : MonoBehaviour
 
         if (titleText != null)
         {
-            titleText.text = isVictory ? "Vitória!" : "Fim da run";
+            titleText.text = isVictory ? "VITÓRIA!" : "FIM DA RUN";
             titleText.color = titleColor;
+        }
+
+        if (outcomeTinted != null)
+        {
+            foreach (Graphic graphic in outcomeTinted)
+            {
+                if (graphic != null)
+                {
+                    Color c = titleColor;
+                    c.a = graphic.color.a;
+                    graphic.color = c;
+                }
+            }
         }
 
         if (reasonText != null)

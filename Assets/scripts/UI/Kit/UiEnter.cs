@@ -4,6 +4,7 @@ using UnityEngine;
 /// Animação de entrada: toda vez que o objeto é ativado, ele vem de um deslocamento/escala/rotação até a pose
 /// montada no Editor, com um leve "passa do ponto e volta". Usa tempo real (as telas de resultado aparecem com o
 /// jogo pausado em timeScale 0). Depois de terminar não faz mais nada por frame.
+/// Com "Movimento da UI" reduzido (<see cref="UiMotion"/>), vira só um fade curto, sem deslocamento, escala ou giro.
 ///
 /// Não usar em objeto posicionado por LayoutGroup: anime um filho dele.
 /// </summary>
@@ -87,13 +88,24 @@ public sealed class UiEnter : MonoBehaviour
         if (!playing) return;
 
         elapsed += Time.unscaledDeltaTime;
-        float t = Mathf.Clamp01((elapsed - delay) / duration);
+        float t = UiMotion.Reduced
+            ? Mathf.Clamp01((elapsed - delay * 0.5f) / UiMotion.ReducedFadeSeconds)
+            : Mathf.Clamp01((elapsed - delay) / duration);
         Apply(t);
         if (t >= 1f) playing = false;
     }
 
     private void Apply(float t)
     {
+        if (UiMotion.Reduced)
+        {
+            rect.anchoredPosition = restPosition;
+            rect.localScale = restScale;
+            rect.localRotation = Quaternion.Euler(0f, 0f, restAngle);
+            if (group != null) group.alpha = t;
+            return;
+        }
+
         float eased = EaseOutBack(t, overshoot);
         rect.anchoredPosition = restPosition + fromOffset * (1f - eased);
         rect.localScale = restScale * Mathf.LerpUnclamped(fromScale, 1f, eased);

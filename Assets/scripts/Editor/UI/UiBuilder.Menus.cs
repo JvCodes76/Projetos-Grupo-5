@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEditor;
@@ -7,14 +8,18 @@ using UnityEngine.Events;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using Object = UnityEngine.Object;
 
-/// <summary>Menu principal e configurações (cenas MainMenu e SettingsMenu).</summary>
+/// <summary>Menu principal e configurações (cenas MainMenu e SettingsMenu): padrão "menu em cascata" (guideline §6.1).</summary>
 public static partial class UiBuilder
 {
     private const string MainMenuScenePath = "Assets/Scenes/MainMenu.unity";
     private const string SettingsScenePath = "Assets/Scenes/SettingsMenu.unity";
     private const string LegacyLayerName = "LegacyLayer";
     private const string ScreenName = "Screen";
+
+    // Coluna onde começam os controles (slider, toggle) nas linhas de opção, a partir do início da linha.
+    private const float OptionControlX = 420f;
 
     // ───────────────────────────── Menu principal ─────────────────────────────
 
@@ -37,53 +42,36 @@ public static partial class UiBuilder
 
             var root = (RectTransform)menu.transform;
             ClearChildren(root);
+            Remove<UiBackAction>(root.gameObject);
             Fill(root);
             root.localScale = Vector3.one;
             root.SetAsLastSibling();
 
-            Wedge(root);
+            Wedge(root, 1150f);
+            GhostWord(root, "CYBER DELIVERY", MidLeft, new Vector2(70f, 0f), 230f, true);
 
-            // Nome do jogo em duas linhas e duas cores, fora do eixo.
-            RectTransform title = Place(Node("Title", root), TopLeft, TopLeft, new Vector2(120f, -90f), Vector2.zero, Theme.tilt * 1.5f);
-            Enter(title, new Vector2(-900f, 0f), 0.05f, 0.4f);
-            TextMeshProUGUI line1 = Label(title, "TitleLine1", "Cyber", Theme.logoFont, 150f, Theme.paper);
-            Place(line1, TopLeft, TopLeft, new Vector2(0f, 0f), new Vector2(1000f, 200f));
-            TextMeshProUGUI line2 = Label(title, "TitleLine2", "Delivery", Theme.logoFont, 150f, Theme.paper);
+            // Nome do jogo em duas linhas, fora do eixo, com a sombra colorida fora de registro.
+            RectTransform title = Place(Node("Title", root), TopLeft, TopLeft, new Vector2(Theme.safeX + 24f, -Theme.safeY - 30f), Vector2.zero, Theme.tilt * 1.5f);
+            Enter(title, new Vector2(-900f, 0f), 0.05f, 0.36f);
+            TextMeshProUGUI line1 = Logo(Label(title, "TitleLine1", "CYBER", Theme.logoFont, 150f, Theme.paper));
+            Place(line1, TopLeft, TopLeft, Vector2.zero, new Vector2(1000f, 200f));
+            Logo(Echo(line1, Theme.accent, Theme.shadowOffset * 1.3f));
+            TextMeshProUGUI line2 = Logo(Label(title, "TitleLine2", "DELIVERY", Theme.logoFont, 150f, Theme.paper));
             Place(line2, TopLeft, TopLeft, new Vector2(40f, -140f), new Vector2(1000f, 200f));
+            Logo(Echo(line2, Theme.accent, Theme.shadowOffset * 1.3f));
 
-            Button play = MenuButton(root, "PlayButton", "Novo jogo", new Vector2(150f, -130f), 560f, 0.2f);
-            Button settings = MenuButton(root, "Settings", "Configurações", new Vector2(200f, -250f), 640f, 0.27f);
-            Button exit = MenuButton(root, "ExitButton", "Sair", new Vector2(250f, -370f), 400f, 0.34f);
+            var origin = new Vector2(Theme.safeX + 54f, -40f);
+            Button play = TypeItem(root, "PlayButton", "NOVO JOGO", Cascade(0, origin), Stagger(0, 0.2f));
+            Button settings = TypeItem(root, "Settings", "CONFIGURAÇÕES", Cascade(1, origin), Stagger(1, 0.2f));
+            Button exit = TypeItem(root, "ExitButton", "SAIR", Cascade(2, origin), Stagger(2, 0.2f));
 
             UnityEventTools.AddPersistentListener(play.onClick, menu.PlayGame);
             UnityEventTools.AddPersistentListener(settings.onClick, menu.OpenSettings);
             UnityEventTools.AddPersistentListener(exit.onClick, menu.QuitGame);
 
+            PromptBar(root, PromptConfirm);
             SelectFirst(scene, play.gameObject);
         });
-    }
-
-    private static Button MenuButton(RectTransform parent, string name, string label, Vector2 position, float width, float delay)
-    {
-        RectTransform root = Place(Node(name, parent), MidLeft, MidLeft, position, new Vector2(width, 96f), Theme.tilt);
-        Enter(root, new Vector2(-900f, 0f), delay);
-        return SkinButton(root, label, 56f, out _, TextAlignmentOptions.Left);
-    }
-
-    // Cunha escura na esquerda (com um filete de destaque), para o texto ter contraste sobre a arte de fundo.
-    private static void Wedge(RectTransform parent)
-    {
-        const float height = 1500f;
-        float skew = height * Theme.slant * 0.9f;
-
-        UiSlant accent = Slab(parent, "WedgeAccent", Theme.accent, height, 0.9f);
-        Place(accent, MidLeft, MidLeft, new Vector2(-250f, 0f), new Vector2(1150f, height));
-        accent.Skew = skew;
-        Drift(accent, new Vector2(10f, 0f), 0f, 0f, 0.12f, 0f);
-
-        UiSlant ink = Slab(parent, "WedgeInk", Theme.ink, height, 0.9f);
-        Place(ink, MidLeft, MidLeft, new Vector2(-300f, 0f), new Vector2(1150f, height));
-        ink.Skew = skew;
     }
 
     // ───────────────────────────── Configurações ─────────────────────────────
@@ -127,32 +115,46 @@ public static partial class UiBuilder
             }
 
             RectTransform screen = Fill(Node(ScreenName, canvas));
-            Wedge(screen);
-            Header(screen, "Configurações");
+            Wedge(screen, 1500f);
+            GhostWord(screen, "CONFIG", MidLeft, new Vector2(70f, -60f), 260f, true);
+            TitleBlock(screen, "CONFIGURAÇÕES");
 
-            // Linhas em escada, na mesma inclinação dos títulos.
-            RectTransform volumeRow = OptionRow(screen, "VolumeRow", "Volume", 0, out UiSlant volumePlate, out TextMeshProUGUI volumeLabel, out UiSlant volumeCursor);
-            SkinSlider(volume, volumeRow, volumePlate, volumeLabel, volumeCursor);
+            // Lista em cascata: duas linhas de opção (rótulo + controle) e três itens de navegação, mesmo tamanho.
+            var origin = new Vector2(Theme.safeX + 40f, 150f);
+            float size = Theme.sizeHeading;
 
-            RectTransform vsyncRow = OptionRow(screen, "VSyncRow", "V-Sync", 1, out UiSlant vsyncPlate, out TextMeshProUGUI vsyncLabel, out UiSlant vsyncCursor);
-            SkinToggle(vsync, vsyncRow, vsyncPlate, vsyncLabel, vsyncCursor);
+            RectTransform volumeRow = OptionRow(screen, "VolumeRow", "VOLUME", Cascade(0, origin), Stagger(0), size,
+                out RectTransform volumeVisual, out TextMeshProUGUI volumeLabel, out UiShard volumeShard);
+            SkinSlider(volume, volumeRow, volumeVisual, volumeLabel, volumeShard);
 
-            Button controls = RowButton(screen, "BtnControles", "Controles", 2);
-            Button accessibility = RowButton(screen, "BtnAcessibilidade", "Acessibilidade", 3);
+            RectTransform vsyncRow = OptionRow(screen, "VSyncRow", "V-SYNC", Cascade(1, origin), Stagger(1), size,
+                out RectTransform vsyncVisual, out TextMeshProUGUI vsyncLabel, out UiShard vsyncShard);
+            SkinToggle(vsync, vsyncRow, vsyncVisual, vsyncLabel, vsyncShard);
 
+            Button controls = TypeItem(screen, "BtnControles", "CONTROLES", Cascade(2, origin), Stagger(2), size);
+            Button accessibility = TypeItem(screen, "BtnAcessibilidade", "ACESSIBILIDADE", Cascade(3, origin), Stagger(3), size);
+
+            // VOLTAR reaproveita o botão da cena (o onClick dele já chama SettingsBack.Back).
             ResetInteractive(back.gameObject);
-            Place(back, MidLeft, MidLeft, RowPosition(4) + new Vector2(0f, -40f), new Vector2(420f, 92f), Theme.tilt);
             back.transform.SetParent(screen, false);
-            Enter(back, new Vector2(-900f, 0f), 0.4f);
-            SkinButton((RectTransform)back.transform, "Voltar", 52f, out _, TextAlignmentOptions.Left);
-            if (back.onClick.GetPersistentEventCount() == 0)
+            SkinTypeItem((RectTransform)back.transform, "VOLTAR", Cascade(4, origin), Stagger(4), size);
+
+            var controller = Object.FindFirstObjectByType<SettingsBack>(FindObjectsInactive.Include);
+            if (controller != null)
             {
-                var controller = Object.FindFirstObjectByType<SettingsBack>(FindObjectsInactive.Include);
-                if (controller != null) UnityEventTools.AddPersistentListener(back.onClick, controller.Back);
+                if (back.onClick.GetPersistentEventCount() == 0) UnityEventTools.AddPersistentListener(back.onClick, controller.Back);
+                BackAction(screen.gameObject, controller.Back);
+            }
+            else
+            {
+                Debug.LogWarning("[UI] - SettingsMenu sem SettingsBack: Esc/B não volta ao menu");
             }
 
-            GameObject rebindPanel = OptionsPanel<RebindingPanel>(canvas, "RebindingPanel", new Vector2(720f, 570f), 1.7f, controls);
-            GameObject feedbackPanel = OptionsPanel<FeedbackOptionsPanel>(canvas, "FeedbackOptionsPanel", new Vector2(560f, 440f), 1.9f, accessibility);
+            PromptBar(screen, PromptConfirm, PromptBack);
+
+            // Janelas em escala (as linhas do MenuUi são pequenas) e subidas para não encostar na legenda de comandos.
+            GameObject rebindPanel = OptionsPanel<RebindingPanel>(canvas, "RebindingPanel", new Vector2(720f, 660f), 1.38f, controls);
+            GameObject feedbackPanel = OptionsPanel<FeedbackOptionsPanel>(canvas, "FeedbackOptionsPanel", new Vector2(560f, 500f), 1.75f, accessibility);
             UnityEventTools.AddBoolPersistentListener(controls.onClick, new UnityAction<bool>(rebindPanel.SetActive), true);
             UnityEventTools.AddBoolPersistentListener(accessibility.onClick, new UnityAction<bool>(feedbackPanel.SetActive), true);
 
@@ -160,46 +162,71 @@ public static partial class UiBuilder
         });
     }
 
-    private static Vector2 RowPosition(int index)
+    // Logo em face sólida (o material original da fonte é contorno verde com brilho, fora da paleta).
+    private static TextMeshProUGUI Logo(TextMeshProUGUI tmp)
     {
-        return new Vector2(150f + index * 44f, 150f - index * 118f);
+        if (Theme.logoMaterial != null && tmp.font == Theme.logoFont) tmp.fontSharedMaterial = Theme.logoMaterial;
+        return tmp;
     }
 
-    // Faixa de título no canto superior esquerdo (mesma peça da tela de upgrades).
-    private static void Header(RectTransform parent, string text)
+    /// <summary>Monta o visual de um item em cascata num objeto que já existe (botão da cena com eventos ligados).</summary>
+    private static Button SkinTypeItem(RectTransform root, string text, Vector2 position, float delay, float size)
     {
-        RectTransform header = Place(Node("Header", parent), TopLeft, TopLeft, Vector2.zero, Vector2.zero, Theme.tilt);
-        Enter(header, new Vector2(-1400f, 0f), 0f, 0.36f);
-        UiSlant slab = Shadow(Slab(header, "TitleSlab", Theme.accent, 150f), Theme.paper, 14f, -14f);
-        Place(slab, TopLeft, TopLeft, new Vector2(-70f, -96f), new Vector2(1160f, 150f));
-        TextMeshProUGUI title = AutoSize(Label(slab.transform, "TitleText", text, Theme.displayFont, 104f, Theme.paper), 60f);
-        if (Theme.displayShadowMaterial != null) title.fontSharedMaterial = Theme.displayShadowMaterial;
-        Fill(title, 130f, 0f, 60f, 0f);
+        float height = size * 1.18f;
+        Place(root, MidLeft, MidLeft, position, new Vector2(400f, height), Theme.tilt);
+        Enter(root, new Vector2(-900f, 0f), delay);
+
+        RectTransform visual = ItemVisual(root, text, size, out TextMeshProUGUI label, out UiShard shard);
+
+        var button = root.GetComponent<Button>();
+        if (button == null) button = root.gameObject.AddComponent<Button>();
+        button.transition = Selectable.Transition.None;
+        button.targetGraphic = shard;
+
+        var skin = root.gameObject.AddComponent<UiSlantButton>();
+        skin.Bind(button, visual, null, label, shard);
+        skin.SetColors(Theme.ink, Theme.paper, Theme.paper, Theme.ink);
+        skin.SetMotion(1.1f, new Vector2(30f, 0f), -1.5f, 0.08f);
+        return button;
     }
 
-    // Linha de opção: etiqueta com o nome à esquerda; o controle (slider, toggle) entra à direita dela.
-    private static RectTransform OptionRow(RectTransform parent, string name, string label, int index,
-        out UiSlant plate, out TextMeshProUGUI text, out UiSlant cursor)
+    /// <summary>
+    /// Visual de um item (estilhaço + palavra) dentro de <paramref name="root"/>; ajusta a largura do root à palavra.
+    /// Devolve o "Visual" (o filho que se mexe ao selecionar).
+    /// </summary>
+    private static RectTransform ItemVisual(RectTransform root, string text, float size, out TextMeshProUGUI label, out UiShard shard)
     {
-        const float height = 84f;
-        RectTransform row = Place(Node(name, parent), MidLeft, MidLeft, RowPosition(index), new Vector2(1100f, height), Theme.tilt);
-        Enter(row, new Vector2(-900f, 0f), 0.12f + index * 0.07f);
+        float height = size * 1.18f;
+        RectTransform visual = Fill(Node("Visual", root));
 
-        plate = Shadow(Slab(row, "LabelPlate", Theme.ink, height), Theme.accent, 8f, -8f);
-        Place(plate, MidLeft, MidLeft, Vector2.zero, new Vector2(400f, height));
-        text = Label(plate.transform, "Label", label, Theme.displayFont, 46f, Theme.paper);
-        Fill(text, 44f, 0f, 20f, 0f);
+        shard = Node("Shard", visual).gameObject.AddComponent<UiShard>();
+        shard.color = Theme.paper;
+        shard.ShadowColor = Theme.accent;
+        shard.ShadowOffset = Theme.shadowOffset * 1.4f;
+        shard.raycastTarget = true; // alvo do clique/hover mesmo invisível (o uGUI não testa o alfa)
 
-        cursor = Slab(row, "Cursor", Theme.accent, height);
-        Place(cursor, MidLeft, new Vector2(1f, 0.5f), new Vector2(-14f, 0f), new Vector2(26f, height));
+        label = Italic(Label(visual, "Label", text, Theme.displayFont, size, Theme.paper));
+        float width = PreferredWidth(label) + size * 0.4f;
+
+        root.sizeDelta = new Vector2(width, height);
+        Place(label, MidLeft, MidLeft, Vector2.zero, new Vector2(width, height));
+        Place(shard, MidLeft, MidLeft, new Vector2(-size * 0.45f, -size * 0.04f), new Vector2(width + size * 0.9f, height * 1.08f));
+        return visual;
+    }
+
+    // Linha de opção: o rótulo é um item em cascata (estilhaço quando o controle está em foco); o controle entra à
+    // direita, na coluna OptionControlX. Quem recebe o foco é o controle; a pele dele acende o rótulo.
+    private static RectTransform OptionRow(RectTransform parent, string name, string text, Vector2 position, float delay, float size,
+        out RectTransform visual, out TextMeshProUGUI label, out UiShard shard)
+    {
+        float height = size * 1.18f;
+        RectTransform row = Place(Node(name, parent), MidLeft, MidLeft, position, new Vector2(1300f, height), Theme.tilt);
+        Enter(row, new Vector2(-900f, 0f), delay);
+
+        RectTransform item = Place(Node("Item", row), MidLeft, MidLeft, Vector2.zero, new Vector2(400f, height));
+        visual = ItemVisual(item, text, size, out label, out shard);
+        shard.raycastTarget = false;
         return row;
-    }
-
-    private static Button RowButton(RectTransform parent, string name, string label, int index)
-    {
-        RectTransform root = Place(Node(name, parent), MidLeft, MidLeft, RowPosition(index), new Vector2(520f, 84f), Theme.tilt);
-        Enter(root, new Vector2(-900f, 0f), 0.12f + index * 0.07f);
-        return SkinButton(root, label, 46f, out _, TextAlignmentOptions.Left);
     }
 
     // Tira o visual antigo de um controle que vai ser mantido (filhos, sprite e pele anterior).
@@ -207,69 +234,92 @@ public static partial class UiBuilder
     {
         ClearChildren(go.transform);
         Remove<UiSlantButton>(go);
+        Remove<UiControlReadout>(go);
         Remove<UiEnter>(go);
         Remove<CanvasGroup>(go);
         Remove<Image>(go);
+        Remove<UiSlant>(go);
         go.transform.localScale = Vector3.one;
     }
 
-    private static void SkinSlider(Slider slider, RectTransform row, UiSlant labelPlate, TextMeshProUGUI label, UiSlant cursor)
+    // Slider: barra segmentada (trilho apagado + barra accentAlt que espelha o valor) e o valor em texto ("80%").
+    private static void SkinSlider(Slider slider, RectTransform row, RectTransform visual, TextMeshProUGUI label, UiShard shard)
     {
-        const float height = 40f;
+        const float height = 44f;
+        const int segments = 20;
         ResetInteractive(slider.gameObject);
         var root = (RectTransform)slider.transform;
         root.SetParent(row, false);
-        Place(root, MidLeft, MidLeft, new Vector2(450f, 0f), new Vector2(420f, height));
+        Place(root, MidLeft, MidLeft, new Vector2(OptionControlX, 0f), new Vector2(480f, height));
 
-        UiSlant track = Fill(Slab(root, "Track", Theme.ink, height));
+        UiSlant track = Fill(Slab(root, "Track", WithAlpha(Theme.paper, 0.16f), height));
+        track.Segments = segments;
         track.raycastTarget = true;
 
-        RectTransform fillArea = Fill(Node("Fill Area", root));
-        UiSlant fill = Fill(Slab(fillArea, "Fill", Theme.accentAlt, height));
+        UiSlant bar = Fill(Slab(root, "Bar", Theme.accentAlt, height));
+        bar.Segments = segments;
+        bar.Fill = slider.normalizedValue;
 
-        RectTransform handleArea = Fill(Node("Handle Slide Area", root));
-        UiSlant handle = Slab(handleArea, "Handle", Theme.paper, height + 28f);
+        // O Slider precisa de uma área de alça para o arraste com o mouse.
+        RectTransform handleArea = Fill(Node("Handle Slide Area", root), 10f, 0f, 10f, 0f);
+        UiSlant handle = Shadow(Slab(handleArea, "Handle", Theme.paper, height + 28f), Theme.accent, 0.5f);
         var handleRt = (RectTransform)handle.transform;
         handleRt.anchorMin = new Vector2(0f, 0f);
         handleRt.anchorMax = new Vector2(0f, 1f);
-        handleRt.sizeDelta = new Vector2(24f, 28f);
+        handleRt.sizeDelta = new Vector2(16f, 28f);
         handle.raycastTarget = true;
 
-        slider.fillRect = (RectTransform)fill.transform;
+        string current = Mathf.RoundToInt(slider.normalizedValue * 100f) + "%"; // o UiControlReadout mantém atualizado em jogo
+        TextMeshProUGUI value = Italic(Label(row, "Value", current, Theme.displayFont, Theme.sizeLabel, Theme.paper));
+        Place(value, MidLeft, MidLeft, new Vector2(OptionControlX + 520f, 0f), new Vector2(160f, height + 20f));
+
+        slider.fillRect = null;
         slider.handleRect = handleRt;
         slider.targetGraphic = handle;
         slider.transition = Selectable.Transition.None;
         slider.direction = Slider.Direction.LeftToRight;
 
-        // Selecionado, quem acende é a etiqueta da linha.
+        var readout = slider.gameObject.AddComponent<UiControlReadout>();
+        readout.Bind(slider, value, bar, Theme.ink, Theme.paper);
+
         var skin = slider.gameObject.AddComponent<UiSlantButton>();
-        skin.Bind(slider, null, labelPlate, label, cursor);
+        skin.Bind(slider, visual, null, label, shard);
         skin.SetColors(Theme.ink, Theme.paper, Theme.paper, Theme.ink);
+        skin.SetMotion(1.1f, new Vector2(30f, 0f), -1.5f, 0.08f);
     }
 
-    private static void SkinToggle(Toggle toggle, RectTransform row, UiSlant labelPlate, TextMeshProUGUI label, UiSlant cursor)
+    // Toggle: pílula com o valor em texto ("LIGADO"/"DESLIGADO"); ligado, preenche de accentAlt e o texto vira ink.
+    private static void SkinToggle(Toggle toggle, RectTransform row, RectTransform visual, TextMeshProUGUI label, UiShard shard)
     {
-        const float size = 72f;
+        const float height = 64f;
         ResetInteractive(toggle.gameObject);
         var root = (RectTransform)toggle.transform;
         root.SetParent(row, false);
-        Place(root, MidLeft, MidLeft, new Vector2(450f, 0f), new Vector2(96f, size));
+        Place(root, MidLeft, MidLeft, new Vector2(OptionControlX, 0f), new Vector2(300f, height));
 
-        UiSlant box = Fill(Shadow(Slab(root, "Box", Theme.ink, size), Theme.accentAlt, 6f, -6f));
+        UiSlant box = Fill(Shadow(Slab(root, "Box", Theme.ink, height), Theme.accentAlt, 0.6f));
         box.raycastTarget = true;
-        UiSlant check = Fill(Slab(root, "Check", Theme.accentAlt, size - 24f), 14f, 12f, 14f, 12f);
+        UiSlant check = Fill(Slab(root, "Check", Theme.accentAlt, height - 16f), 8f, 8f, 8f, 8f);
+
+        TextMeshProUGUI value = Italic(Label(root, "Value", "LIGADO", Theme.displayFont, Theme.sizeLabel, Theme.ink, TextAlignmentOptions.Center));
+        Fill(value);
 
         toggle.targetGraphic = box;
         toggle.graphic = check;
         toggle.transition = Selectable.Transition.None;
 
+        var readout = toggle.gameObject.AddComponent<UiControlReadout>();
+        readout.Bind(toggle, value, null, Theme.ink, Theme.paper);
+
         var skin = toggle.gameObject.AddComponent<UiSlantButton>();
-        skin.Bind(toggle, null, labelPlate, label, cursor);
+        skin.Bind(toggle, visual, null, label, shard);
         skin.SetColors(Theme.ink, Theme.paper, Theme.paper, Theme.ink);
+        skin.SetMotion(1.1f, new Vector2(30f, 0f), -1.5f, 0.08f);
     }
 
-    // Painel de opções montado em runtime (controles, acessibilidade): véu em tela cheia + janela inclinada. As linhas
-    // de dentro são criadas pelo próprio painel com o MenuStyle configurado aqui.
+    // Painel de opções montado em runtime (controles, acessibilidade), padrão 6.6: véu em tela cheia + janela ground
+    // com sombra accent e retícula no canto. As linhas de dentro são criadas pelo próprio painel com o MenuStyle
+    // configurado aqui. Cancelar (Esc/B) fecha o painel e devolve a seleção para quem abriu.
     private static GameObject OptionsPanel<TPanel>(Transform canvas, string name, Vector2 windowSize, float scale, Selectable opener)
         where TPanel : MonoBehaviour
     {
@@ -278,9 +328,12 @@ public static partial class UiBuilder
         veil.color = Theme.dim;
         veil.raycastTarget = true;
 
-        RectTransform frame = Place(Node("Janela", root), Center, Center, Vector2.zero, windowSize);
+        RectTransform frame = Place(Node("Janela", root), Center, Center, new Vector2(0f, 48f), windowSize);
         frame.localScale = new Vector3(scale, scale, 1f);
-        Fill(Shadow(Slab(frame, "Placa", Theme.ink, windowSize.y, 0.1f), Theme.accent, 10f, -10f), -16f, -8f, -16f, -8f);
+        Enter(frame, Vector2.zero, 0f, 0.22f, 0.94f);
+        Fill(Shadow(Slab(frame, "Placa", Theme.ground, windowSize.y, 0.1f), Theme.accent, 0.8f), -16f, -8f, -16f, -8f);
+        Halftone(frame, "Retícula", Theme.groundLight, TopRight, TopRight, new Vector2(0f, 0f), new Vector2(windowSize.x * 0.45f, 70f),
+            new Vector2(1f, 1f), new Vector2(0f, 0f), 12f, 10f);
         RectTransform window = Fill(Node("Fundo", frame));
 
         var panel = root.gameObject.AddComponent<TPanel>();
@@ -296,11 +349,15 @@ public static partial class UiBuilder
             style.FindPropertyRelative("TextColor").colorValue = Theme.paper;
             style.FindPropertyRelative("DimColor").colorValue = Theme.dim;
             style.FindPropertyRelative("Kinetic").boolValue = true;
-            style.FindPropertyRelative("InkColor").colorValue = new Color(0.16f, 0.16f, 0.25f, 1f);
+            style.FindPropertyRelative("InkColor").colorValue = Theme.ink;
             style.FindPropertyRelative("PaperColor").colorValue = Theme.paper;
             style.FindPropertyRelative("AccentColor").colorValue = Theme.accent;
             style.FindPropertyRelative("Slant").floatValue = Theme.slant;
         });
+
+        var close = (UnityAction)Delegate.CreateDelegate(typeof(UnityAction), panel, "Close");
+        BackAction(root.gameObject, close);
+        PromptBar(root, PromptConfirm, PromptBack);
 
         root.gameObject.SetActive(false);
         return root.gameObject;

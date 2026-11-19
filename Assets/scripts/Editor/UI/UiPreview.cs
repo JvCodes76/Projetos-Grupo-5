@@ -1,19 +1,33 @@
+using System;
 using System.IO;
+using System.Reflection;
+using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using Object = UnityEngine.Object;
 
 /// <summary>
 /// Gera imagens das telas sem entrar em Play Mode (Tools → UI → Capturar prévias): clona o canvas para uma cena de
 /// pré-visualização, liga o painel pedido e renderiza num JPG em Temp/UiPreview. Nada é salvo em cena ou prefab.
-/// Serve para conferir o resultado depois de mexer no tema; as animações de entrada aparecem na pose final.
+/// Serve para conferir o resultado depois de mexer no tema (checklist do designGuideline.md §11); as animações de
+/// entrada aparecem na pose final. Algumas prévias preenchem textos de pior caso (nome e descrição mais longos).
+///
+/// Linha de comando: -executeMethod UiPreview.RebuildAndCapture reconstrói tudo e captura.
 /// </summary>
 public static class UiPreview
 {
-    public const string OutputDir = "Temp/UiPreview";
+    public const string DefaultOutputDir = "Temp/UiPreview";
+
+    // O Unity apaga a pasta Temp ao sair: em batchmode, passe -previewDir <pasta> para guardar as imagens.
+    private static string OutputDir = DefaultOutputDir;
+
+    private const string RunPath = "Assets/_Roguelike/Prefabs/RunSystems.prefab";
+    private const string MinimapPath = "Assets/Prefabs/Minimap.prefab";
+    private const string SettingsPath = "Assets/Scenes/SettingsMenu.unity";
 
     [MenuItem("Tools/UI/Capturar prévias (Temp/UiPreview)")]
     private static void CaptureAllMenu()
@@ -22,19 +36,147 @@ public static class UiPreview
         EditorUtility.RevealInFinder(OutputDir);
     }
 
-    public static void CaptureAll()
+    /// <summary>Reconstrói a UI a partir do tema e captura todas as prévias (para rodar em batchmode).</summary>
+    public static void RebuildAndCapture()
     {
-        const string run = "Assets/_Roguelike/Prefabs/RunSystems.prefab";
-        CapturePrefab(run, "RunUI", "RunHud/Panel", "hud");
-        CapturePrefab(run, "RunUI", "LevelResult/Panel", "resultado");
-        CapturePrefab(run, "RunUI", "UpgradeSelection/Panel", "upgrades");
-        CapturePrefab(run, "RunUI", "RunEnd/Panel", "fim");
-        CaptureScene("Assets/Scenes/MainMenu.unity", "Canvas", null, "menu");
-        CaptureScene("Assets/Scenes/SettingsMenu.unity", "Canvas", null, "config");
+        string[] args = Environment.GetCommandLineArgs();
+        int index = Array.IndexOf(args, "-previewDir");
+        OutputDir = index >= 0 && index + 1 < args.Length ? args[index + 1] : DefaultOutputDir;
+
+        UiBuilder.RebuildAll();
+        CaptureAll();
+        Debug.Log($"[UI] - Prévias geradas em {Path.GetFullPath(OutputDir)}");
     }
 
-    /// <summary>Captura um canvas de dentro de um prefab, ligando o painel em <paramref name="panelPath"/>.</summary>
-    public static string CapturePrefab(string prefabPath, string canvasPath, string panelPath, string fileName)
+    public static void CaptureAll()
+    {
+        CapturePrefab(RunPath, "RunUI", "RunHud/Panel", "hud");
+        CapturePrefab(RunPath, "RunUI", "RunHud/Panel", "hud-alerta", HudWarning);
+        CapturePrefab(RunPath, "RunUI", "LevelResult/Panel", "resultado");
+        CapturePrefab(RunPath, "RunUI", "UpgradeSelection/Panel", "upgrades", WorstCaseCards);
+        CapturePrefab(RunPath, "RunUI", "RunEnd/Panel", "fim");
+        CapturePrefab(MinimapPath, null, null, "minimapa", DarkMap);
+        CaptureScene("Assets/Scenes/MainMenu.unity", "Canvas", null, "menu");
+        CaptureScene(SettingsPath, "Canvas", null, "config");
+        CaptureScene(SettingsPath, "Canvas", "RebindingPanel", "config-controles", BuildPanels);
+        CaptureScene(SettingsPath, "Canvas", "FeedbackOptionsPanel", "config-acessibilidade", BuildPanels);
+    }
+
+    // ───────────────────────────── Estados de prévia ─────────────────────────────
+
+    // HUD com o alerta de tempo ligado (o que a RunHudView faz a 5 s do fim).
+    private static void HudWarning(GameObject canvas)
+    {
+        var theme = AssetDatabase.LoadAssetAtPath<UiTheme>(UiBuilder.ThemePath);
+        Transform slab = canvas.transform.Find("RunHud/Panel/TimerGroup/TimeSlab");
+        if (theme == null || slab == null) return;
+        slab.GetComponent<Graphic>().color = theme.accent;
+        slab.Find("TimeText").GetComponent<TMP_Text>().color = theme.ink;
+        var bar = canvas.transform.Find("RunHud/Panel/TimerGroup/TimeBarTrack/TimeBar").GetComponent<UiSlant>();
+        bar.color = theme.accent;
+        bar.Fill = 0.8f;
+        slab.Find("TimeText").GetComponent<TMP_Text>().text = "00:16.2";
+        var limit = slab.Find("LimitText").GetComponent<TMP_Text>();
+        Color c = theme.ink;
+        c.a = limit.color.a;
+        limit.color = c;
+    }
+
+    // Cartas com raridades diferentes e os textos mais longos do jogo, para conferir se cabem.
+    private static void WorstCaseCards(GameObject canvas)
+    {
+        Transform cards = canvas.transform.Find("UpgradeSelection/Panel/Cards");
+        if (cards == null) return;
+
+        (string rarity, Color color, string name, string description, string stack)[] samples =
+        {
+            ("COMUM", new Color(0.78f, 0.78f, 0.78f), "Aumento grande na velocidade", "Corre 20% mais rápido.", "ATÉ 3×"),
+            ("ÉPICO", new Color(0.67f, 0.33f, 0.93f), "Lançador de Teia", "Mire em qualquer parede e dispare a teia: toque para se puxar, segure para balançar e solte para se lançar com o embalo. Cima/baixo encurta/alonga a teia. 5 usos por fase. +25% de alcance.", ""),
+            ("LENDÁRIO", new Color(1f, 0.76f, 0.12f), "Tênis de Rodinha", "+15% de velocidade máxima e +25% de aceleração, mas vira bem mais devagar e quase não freia.", ""),
+        };
+
+        for (int i = 0; i < cards.childCount && i < samples.Length; i++)
+        {
+            Transform visual = cards.GetChild(i).Find("Enter/Visual");
+            if (visual == null) continue;
+            var s = samples[i];
+            Tint(visual, "RarityBack", s.color, 1f);
+            Tint(visual, "RarityStrip", s.color, 1f);
+            Tint(visual, "RarityHalftone", s.color, 0.45f);
+            SetText(visual, "RarityText", s.rarity, s.color);
+            SetText(visual, "NameText", s.name, null);
+            SetText(visual, "DescriptionText", s.description, null);
+            SetText(visual, "StackText", s.stack, null);
+            Transform icon = visual.Find("Icon");
+            if (icon != null) icon.gameObject.SetActive(false);
+        }
+
+    }
+
+    // O mapa só existe em jogo (foto da fase): na prévia, um retângulo escuro no lugar.
+    private static void DarkMap(GameObject canvas)
+    {
+        foreach (RawImage image in canvas.GetComponentsInChildren<RawImage>(true))
+        {
+            if (image.texture == null) image.color = new Color(0.1f, 0.12f, 0.22f, 1f);
+        }
+    }
+
+    // Os painéis de opção montam as linhas em runtime (Awake/OnEnable); fora do Play Mode, chama a montagem direto.
+    private static void BuildPanels(GameObject canvas)
+    {
+        foreach (MonoBehaviour panel in canvas.GetComponentsInChildren<MonoBehaviour>(true))
+        {
+            if (!(panel is RebindingPanel) && !(panel is FeedbackOptionsPanel)) continue;
+            Invoke(panel, "Build");
+            try
+            {
+                Invoke(panel, "Refresh");
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[UI] - Prévia: {panel.GetType().Name}.Refresh falhou fora do Play Mode ({e.GetBaseException().Message})");
+            }
+        }
+    }
+
+    // Fora do Play Mode as peles de seleção não rodam: põe todas no estado normal e a primeira da tela em foco como
+    // selecionada (é o item que o EventSystem seleciona ao abrir).
+    private static void SnapSelection(Transform canvas, Transform focusRoot)
+    {
+        foreach (UiSlantButton skin in canvas.GetComponentsInChildren<UiSlantButton>(true)) skin.SnapTo(false);
+        UiSlantButton first = focusRoot.GetComponentInChildren<UiSlantButton>(true);
+        if (first != null) first.SnapTo(true);
+    }
+
+    private static void Invoke(object target, string method)
+    {
+        MethodInfo info = target.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+        info?.Invoke(target, null);
+    }
+
+    private static void Tint(Transform parent, string child, Color color, float alpha, bool keepColor = false)
+    {
+        Transform t = parent.Find(child);
+        if (t == null || !t.TryGetComponent(out Graphic graphic)) return;
+        Color c = keepColor ? graphic.color : color;
+        c.a = alpha;
+        graphic.color = c;
+    }
+
+    private static void SetText(Transform parent, string child, string text, Color? color)
+    {
+        Transform t = parent.Find(child);
+        if (t == null || !t.TryGetComponent(out TMP_Text tmp)) return;
+        tmp.text = text;
+        tmp.gameObject.SetActive(!string.IsNullOrEmpty(text));
+        if (color.HasValue) tmp.color = color.Value;
+    }
+
+    // ───────────────────────────── Captura ─────────────────────────────
+
+    /// <summary>Captura um canvas de dentro de um prefab (canvasPath nulo = a raiz), ligando o painel em <paramref name="panelPath"/>.</summary>
+    public static string CapturePrefab(string prefabPath, string canvasPath, string panelPath, string fileName, Action<GameObject> prepare = null)
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
         if (prefab == null) return null;
@@ -43,8 +185,8 @@ public static class UiPreview
         instance.hideFlags = HideFlags.HideAndDontSave;
         try
         {
-            Transform canvas = instance.transform.Find(canvasPath);
-            return canvas != null ? Render(canvas.gameObject, panelPath, fileName, instance) : null;
+            Transform canvas = string.IsNullOrEmpty(canvasPath) ? instance.transform : instance.transform.Find(canvasPath);
+            return canvas != null ? Render(canvas.gameObject, panelPath, fileName, instance, prepare) : null;
         }
         finally
         {
@@ -53,7 +195,7 @@ public static class UiPreview
     }
 
     /// <summary>Captura um canvas de uma cena (aberta temporariamente, sem salvar).</summary>
-    public static string CaptureScene(string scenePath, string canvasName, string panelPath, string fileName)
+    public static string CaptureScene(string scenePath, string canvasName, string panelPath, string fileName, Action<GameObject> prepare = null)
     {
         Scene scene = SceneManager.GetSceneByPath(scenePath);
         bool wasLoaded = scene.IsValid() && scene.isLoaded;
@@ -70,7 +212,7 @@ public static class UiPreview
                 break;
             }
 
-            return clone != null ? Render(clone, panelPath, fileName, clone) : null;
+            return clone != null ? Render(clone, panelPath, fileName, clone, prepare) : null;
         }
         finally
         {
@@ -79,7 +221,7 @@ public static class UiPreview
         }
     }
 
-    private static string Render(GameObject canvasObject, string panelPath, string fileName, GameObject owner)
+    private static string Render(GameObject canvasObject, string panelPath, string fileName, GameObject owner, Action<GameObject> prepare)
     {
         const int width = 1920;
         const int height = 1080;
@@ -100,11 +242,19 @@ public static class UiPreview
             camera.targetTexture = texture;
             camera.transform.position = new Vector3(0f, 0f, -100f);
 
+            Transform focusRoot = canvasObject.transform;
             if (!string.IsNullOrEmpty(panelPath))
             {
                 Transform panel = canvasObject.transform.Find(panelPath);
-                if (panel != null) panel.gameObject.SetActive(true);
+                if (panel != null)
+                {
+                    panel.gameObject.SetActive(true);
+                    focusRoot = panel;
+                }
             }
+
+            prepare?.Invoke(canvasObject);
+            SnapSelection(canvasObject.transform, focusRoot);
 
             var canvas = canvasObject.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
@@ -127,6 +277,12 @@ public static class UiPreview
             }
 
             Canvas.ForceUpdateCanvases();
+            foreach (LayoutGroup group in canvasObject.GetComponentsInChildren<LayoutGroup>(true))
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)group.transform);
+            }
+
+            Canvas.ForceUpdateCanvases();
 
             var request = new RenderPipeline.StandardRequest { destination = texture };
             if (RenderPipeline.SupportsRenderRequest(camera, request)) RenderPipeline.SubmitRenderRequest(camera, request);
@@ -141,7 +297,7 @@ public static class UiPreview
 
             Directory.CreateDirectory(OutputDir);
             string path = $"{OutputDir}/{fileName}.jpg";
-            File.WriteAllBytes(path, image.EncodeToJPG(80));
+            File.WriteAllBytes(path, image.EncodeToJPG(85));
             Object.DestroyImmediate(image);
             return path;
         }

@@ -37,6 +37,9 @@ public class UpgradeCardView : MonoBehaviour
     [Tooltip("Opcional. \"Até N×\" quando MaxStacks > 1.")]
     [SerializeField] private TextMeshProUGUI stackText;
 
+    [Tooltip("Opcional. Outros gráficos tingidos com a cor da raridade (a opacidade de cada um é mantida).")]
+    [SerializeField] private Graphic[] rarityTinted = new Graphic[0];
+
     private UpgradeDefinition boundUpgrade;
     private Action<UpgradeDefinition> onChosen;
 
@@ -90,6 +93,19 @@ public class UpgradeCardView : MonoBehaviour
             border.color = rarityColor;
         }
 
+        if (rarityTinted != null)
+        {
+            foreach (Graphic graphic in rarityTinted)
+            {
+                if (graphic != null)
+                {
+                    Color c = rarityColor;
+                    c.a = graphic.color.a;
+                    graphic.color = c;
+                }
+            }
+        }
+
         if (icon != null)
         {
             Sprite iconSprite = boundUpgrade.Icon;
@@ -103,7 +119,7 @@ public class UpgradeCardView : MonoBehaviour
             stackText.gameObject.SetActive(showStacks);
             if (showStacks)
             {
-                stackText.text = $"Até {boundUpgrade.MaxStacks}×";
+                stackText.text = $"ATÉ {boundUpgrade.MaxStacks}×";
             }
         }
     }

@@ -55,6 +55,7 @@ public sealed class RebindingPanel : MonoBehaviour
     private TextMeshProUGUI hint;
     private Button firstButton;
     private bool built;
+    private int lastRebindingFrame = -10;
 
     private void Awake()
     {
@@ -73,10 +74,16 @@ public sealed class RebindingPanel : MonoBehaviour
         RebindService.Cancel();
     }
 
+    private void Update()
+    {
+        if (RebindService.IsRebinding) lastRebindingFrame = Time.frameCount;
+    }
+
     /// <summary>Fecha o painel e devolve a seleção ao botão que o abriu.</summary>
     public void Close()
     {
-        if (RebindService.IsRebinding) return;
+        // O Esc que cancela uma captura chega no mesmo frame ao "Voltar" (UiBackAction): não fecha o painel junto.
+        if (RebindService.IsRebinding || Time.frameCount - lastRebindingFrame <= 1) return;
         gameObject.SetActive(false);
         if (EventSystem.current != null && opener != null) EventSystem.current.SetSelectedGameObject(opener.gameObject);
     }
@@ -150,6 +157,6 @@ public sealed class RebindingPanel : MonoBehaviour
             cell.Text.text = cell.BindingIndex >= 0 ? RebindService.DisplayString(cell.Action, cell.BindingIndex).ToUpperInvariant() : cell.Fallback;
         }
 
-        hint.text = "Clique numa célula para trocar o botão";
+        hint.text = "Selecione uma célula para trocar o botão";
     }
 }

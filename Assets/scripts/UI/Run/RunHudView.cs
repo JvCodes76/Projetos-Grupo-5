@@ -5,6 +5,7 @@ using Roguelike.Stats;
 using Roguelike.Upgrades;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 /// <summary>
 /// HUD da fase: fase atual, tempo decorrido/limite, alvo e habilidades liberadas.
@@ -25,7 +26,7 @@ public class RunHudView : MonoBehaviour
     [Tooltip("Obrigatório. Ex.: \"00:18.4 / 00:30.0\".")]
     [SerializeField] private TextMeshProUGUI timeText;
 
-    [Tooltip("Opcional. Ex.: \"Alvo 00:18.0\".")]
+    [Tooltip("Opcional. Ex.: \"ALVO 00:18.0\".")]
     [SerializeField] private TextMeshProUGUI targetText;
 
     [Tooltip("Opcional. Lista as habilidades liberadas (\"Pulo duplo · Gancho\"); vazio no kit base.")]
@@ -45,13 +46,32 @@ public class RunHudView : MonoBehaviour
 
     [Header("Cores do tempo")]
     [SerializeField] private Color normalColor = Color.white;
+
+    [Tooltip("Cor do texto do tempo no alerta.")]
     [SerializeField] private Color warningColor = Color.red;
+
+    [Tooltip("Cor da barra e da placa do tempo no alerta.")]
+    [SerializeField] private Color warningAccentColor = Color.red;
 
     [Tooltip("Quando RemainingSeconds <= este valor, o tempo fica na cor de alerta.")]
     [SerializeField] private float warningSeconds = 5f;
 
+    [Header("Alerta (opcional)")]
+    [Tooltip("Placa atrás do tempo: troca para a cor de alerta (escuro → claro), para o alerta não depender só de matiz.")]
+    [SerializeField] private Graphic timePlate;
+
+    [Tooltip("Bloco que pulsa durante o alerta (desligado com \"Movimento da UI\" reduzido).")]
+    [SerializeField] private RectTransform warningPulseTarget;
+
+    [Tooltip("Amplitude do pulso de escala no alerta (0,05 = 5%).")]
+    [Range(0f, 0.2f)] [SerializeField] private float warningPulse = 0.05f;
+
     private int levelCount;
     private Color timeBarNormalColor;
+    private Color timePlateNormalColor;
+    private float limitNormalAlpha = 1f;
+    private Vector3 pulseRestScale = Vector3.one;
+    private bool warningActive;
     private PlayerStatsSnapshot lastStats;
     private int grappleUsesLeft;
     private int grappleUsesMax;
@@ -61,6 +81,21 @@ public class RunHudView : MonoBehaviour
         if (timeBar != null)
         {
             timeBarNormalColor = timeBar.color;
+        }
+
+        if (timePlate != null)
+        {
+            timePlateNormalColor = timePlate.color;
+        }
+
+        if (limitText != null)
+        {
+            limitNormalAlpha = limitText.color.a;
+        }
+
+        if (warningPulseTarget != null)
+        {
+            pulseRestScale = warningPulseTarget.localScale;
         }
 
         if (abilitiesRoot != null)
@@ -117,7 +152,7 @@ public class RunHudView : MonoBehaviour
 
         if (targetText != null && evt.Level != null)
         {
-            targetText.text = $"Alvo {TimeFormat.Format(evt.Level.TargetTime)}";
+            targetText.text = $"ALVO {TimeFormat.Format(evt.Level.TargetTime)}";
         }
 
         ShowTime(0f, evt.EffectiveTimeLimit, false);
@@ -140,13 +175,44 @@ public class RunHudView : MonoBehaviour
         if (limitText != null)
         {
             limitText.text = $"/ {TimeFormat.Format(limit)}";
+
+            // Com a placa trocando de cor no alerta, o limite acompanha o texto do tempo (mantendo a opacidade dele).
+            if (timePlate != null)
+            {
+                Color c = warning ? warningColor : normalColor;
+                c.a = limitNormalAlpha;
+                limitText.color = c;
+            }
         }
 
         if (timeBar != null)
         {
             timeBar.Fill = limit > 0f ? elapsed / limit : 0f;
-            timeBar.color = warning ? warningColor : timeBarNormalColor;
+            timeBar.color = warning ? warningAccentColor : timeBarNormalColor;
         }
+
+        if (timePlate != null)
+        {
+            timePlate.color = warning ? warningAccentColor : timePlateNormalColor;
+        }
+
+        warningActive = warning;
+        if (!warning && warningPulseTarget != null)
+        {
+            warningPulseTarget.localScale = pulseRestScale;
+        }
+    }
+
+    // Pulso do alerta: duas batidas por segundo (bem abaixo do limite de 3 flashes/s), só enquanto o alerta durar.
+    private void Update()
+    {
+        if (!warningActive || warningPulseTarget == null)
+        {
+            return;
+        }
+
+        float pulse = UiMotion.Reduced ? 0f : warningPulse * Mathf.Abs(Mathf.Sin(Time.unscaledTime * Mathf.PI * 2f));
+        warningPulseTarget.localScale = pulseRestScale * (1f + pulse);
     }
 
     private string Monospace(string text)

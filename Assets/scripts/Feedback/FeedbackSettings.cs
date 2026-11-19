@@ -4,7 +4,8 @@ using UnityEngine;
 /// <summary>
 /// Opções de acessibilidade do feedback (SPEC §10.4, RF-65, RF-66), persistidas no PlayerPrefs.
 /// Shake ∈ {0; 0,5; 1} (padrão 0,5) · Rumble ∈ {0; 0,5; 1} (padrão 1) · Freeze (padrão ligado; desligar não muda o
-/// tempo da fase, §3.5) · Reduzir flashes (padrão desligado). UI: FeedbackOptionsPanel na SettingsMenu (M.17).
+/// tempo da fase, §3.5) · Reduzir flashes (padrão desligado) · Reduzir movimento da UI (padrão desligado; lido pelo kit
+/// de UI via UiMotion). UI: FeedbackOptionsPanel na SettingsMenu (M.17).
 /// </summary>
 public static class FeedbackSettings
 {
@@ -12,6 +13,7 @@ public static class FeedbackSettings
     private const string RumbleKey = "feedback.rumbleScale";
     private const string FreezeKey = "feedback.freeze";
     private const string FlashesKey = "feedback.reduceFlashes";
+    private const string UiMotionKey = "feedback.reduceUiMotion";
 
     public static readonly float[] ScaleSteps = { 0f, 0.5f, 1f };
 
@@ -41,12 +43,20 @@ public static class FeedbackSettings
         set => SetInt(FlashesKey, value ? 1 : 0);
     }
 
+    /// <summary>Entradas viram só fade, a deriva para e a seleção perde deslocamento (designGuideline.md §3.5).</summary>
+    public static bool ReduceUiMotion
+    {
+        get => PlayerPrefs.GetInt(UiMotionKey, 0) != 0;
+        set => SetInt(UiMotionKey, value ? 1 : 0);
+    }
+
     public static void ResetToDefaults()
     {
         PlayerPrefs.DeleteKey(ShakeKey);
         PlayerPrefs.DeleteKey(RumbleKey);
         PlayerPrefs.DeleteKey(FreezeKey);
         PlayerPrefs.DeleteKey(FlashesKey);
+        PlayerPrefs.DeleteKey(UiMotionKey);
         PlayerPrefs.Save();
         Changed?.Invoke();
     }

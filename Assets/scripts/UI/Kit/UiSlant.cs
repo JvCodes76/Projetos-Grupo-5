@@ -4,7 +4,8 @@ using UnityEngine.UI;
 /// <summary>
 /// Bloco inclinado da UI: um paralelogramo (ou trapézio) desenhado em código, sem sprite, nítido em qualquer
 /// resolução. É a peça base do visual: faixas, placas de botão, etiquetas e barras de progresso.
-/// Opcionalmente desenha uma "sombra" deslocada (segundo bloco de outra cor) na mesma malha, sem draw call extra.
+/// Opcionalmente desenha uma "sombra" deslocada (segundo bloco de outra cor) na mesma malha, sem draw call extra, e
+/// pode ser dividido em segmentos (barras segmentadas: cronômetro do HUD, volume).
 /// </summary>
 [AddComponentMenu("UI/Kit/Slant")]
 [RequireComponent(typeof(CanvasRenderer))]
@@ -18,6 +19,12 @@ public sealed class UiSlant : MaskableGraphic
 
     [Tooltip("Fração preenchida a partir da esquerda (barras de progresso).")]
     [Range(0f, 1f)] [SerializeField] private float fill = 1f;
+
+    [Tooltip("Divide o bloco em N segmentos iguais (0 ou 1 = bloco inteiro). Com fill < 1, o segmento parcial é cortado.")]
+    [Min(0)] [SerializeField] private int segments;
+
+    [Tooltip("Vão entre segmentos (px).")]
+    [Min(0f)] [SerializeField] private float segmentGap = 6f;
 
     [Tooltip("Deslocamento do bloco de sombra (px). Zero = sem sombra.")]
     [SerializeField] private Vector2 shadowOffset;
@@ -52,6 +59,18 @@ public sealed class UiSlant : MaskableGraphic
         }
     }
 
+    public int Segments
+    {
+        get => segments;
+        set { int v = Mathf.Max(0, value); if (segments != v) { segments = v; SetVerticesDirty(); } }
+    }
+
+    public float SegmentGap
+    {
+        get => segmentGap;
+        set { if (!Mathf.Approximately(segmentGap, value)) { segmentGap = Mathf.Max(0f, value); SetVerticesDirty(); } }
+    }
+
     public Vector2 ShadowOffset
     {
         get => shadowOffset;
@@ -79,20 +98,42 @@ public sealed class UiSlant : MaskableGraphic
         Vector2 tr = new Vector2(r.xMax + halfR, r.yMax);
         Vector2 br = new Vector2(r.xMax - halfR, r.yMin);
 
-        if (fill < 1f)
+        Color32 sc = shadowColor;
+        sc.a = (byte)(sc.a * color.a);
+        bool shadow = shadowOffset != Vector2.zero && shadowColor.a > 0f;
+
+        if (segments <= 1)
         {
-            tr = Vector2.LerpUnclamped(tl, tr, fill);
-            br = Vector2.LerpUnclamped(bl, br, fill);
+            if (fill < 1f)
+            {
+                tr = Vector2.LerpUnclamped(tl, tr, fill);
+                br = Vector2.LerpUnclamped(bl, br, fill);
+            }
+
+            if (shadow) AddQuad(vh, bl + shadowOffset, tl + shadowOffset, tr + shadowOffset, br + shadowOffset, sc);
+            AddQuad(vh, bl, tl, tr, br, color);
+            return;
         }
 
-        if (shadowOffset != Vector2.zero && shadowColor.a > 0f)
+        // Segmentos: o bloco é fatiado ao longo do comprimento, com vãos iguais; o fill corta o último segmento aceso.
+        float gapT = Mathf.Clamp01(segmentGap / Mathf.Max(1f, r.width));
+        float segT = Mathf.Max(0.001f, (1f - gapT * (segments - 1)) / segments);
+        for (int pass = shadow ? 0 : 1; pass < 2; pass++)
         {
-            Color32 sc = shadowColor;
-            sc.a = (byte)(sc.a * color.a);
-            AddQuad(vh, bl + shadowOffset, tl + shadowOffset, tr + shadowOffset, br + shadowOffset, sc);
+            Vector2 offset = pass == 0 ? shadowOffset : Vector2.zero;
+            Color32 c = pass == 0 ? sc : (Color32)color;
+            for (int i = 0; i < segments; i++)
+            {
+                float t0 = i * (segT + gapT);
+                if (t0 >= fill) break;
+                float t1 = Mathf.Min(t0 + segT, fill);
+                Vector2 sbl = Vector2.LerpUnclamped(bl, br, t0);
+                Vector2 stl = Vector2.LerpUnclamped(tl, tr, t0);
+                Vector2 str = Vector2.LerpUnclamped(tl, tr, t1);
+                Vector2 sbr = Vector2.LerpUnclamped(bl, br, t1);
+                AddQuad(vh, sbl + offset, stl + offset, str + offset, sbr + offset, c);
+            }
         }
-
-        AddQuad(vh, bl, tl, tr, br, color);
     }
 
     private static void AddQuad(VertexHelper vh, Vector2 bl, Vector2 tl, Vector2 tr, Vector2 br, Color32 c)

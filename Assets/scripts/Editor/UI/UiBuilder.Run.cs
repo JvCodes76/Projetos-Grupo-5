@@ -3,19 +3,15 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>Telas da run: HUD, resultado da fase, escolha de upgrade e fim de run (prefab RunSystems → RunUI).</summary>
+/// <summary>
+/// Telas da run (prefab RunSystems → RunUI): HUD (§6.5), resultado da fase (§6.2), escolha de upgrade (§6.3) e fim de
+/// run (§6.4); e o minimapa das fases (prefab Minimap).
+/// </summary>
 public static partial class UiBuilder
 {
     private const string RunSystemsPath = "Assets/_Roguelike/Prefabs/RunSystems.prefab";
     private const string CardPath = "Assets/_Roguelike/Prefabs/UpgradeCard.prefab";
-
-    private static readonly Vector2 Center = new Vector2(0.5f, 0.5f);
-    private static readonly Vector2 TopLeft = new Vector2(0f, 1f);
-    private static readonly Vector2 TopCenter = new Vector2(0.5f, 1f);
-    private static readonly Vector2 MidLeft = new Vector2(0f, 0.5f);
-    private static readonly Vector2 BottomLeft = new Vector2(0f, 0f);
-    private static readonly Vector2 BottomRight = new Vector2(1f, 0f);
-    private static readonly Vector2 BottomCenter = new Vector2(0.5f, 0f);
+    private const string MinimapPath = "Assets/Prefabs/Minimap.prefab";
 
     public static void RebuildRunUi()
     {
@@ -62,7 +58,7 @@ public static partial class UiBuilder
         Remove<Image>(panel.gameObject);
         if (dimmed)
         {
-            // Véu escuro que também bloqueia cliques no que estiver atrás.
+            // Véu (camada 1) que também bloqueia cliques no que estiver atrás.
             var veil = panel.gameObject.AddComponent<Image>();
             Color c = Theme.dim;
             c.a = Mathf.Clamp01(c.a * dimAlphaScale);
@@ -75,52 +71,52 @@ public static partial class UiBuilder
         return panel;
     }
 
-    private static Color WithAlpha(Color color, float alpha)
-    {
-        color.a = alpha;
-        return color;
-    }
-
-    // ───────────────────────────── HUD ─────────────────────────────
+    // ───────────────────────────── HUD (§6.5) ─────────────────────────────
 
     private static void BuildHud(RunHudView view)
     {
         RectTransform panel = ResetPanel(view, false);
+        float textLeft = Theme.safeX + 40f; // as placas sangram 40 px para fora; o texto começa na zona segura
 
-        // Canto superior esquerdo: nome da fase numa placa que sangra para fora da tela, habilidades logo abaixo.
+        // Canto superior esquerdo: fase numa placa que sangra para fora da tela, habilidades logo abaixo.
         RectTransform levelGroup = Place(Node("LevelGroup", panel), TopLeft, TopLeft, Vector2.zero, Vector2.zero, Theme.tilt * 0.5f);
-        Enter(levelGroup, new Vector2(-760f, 0f), 0.05f, 0.32f);
+        Enter(levelGroup, new Vector2(-760f, 0f), 0.05f);
 
-        UiSlant levelSlab = Shadow(Slab(levelGroup, "LevelSlab", Theme.ink, 72f), Theme.accent, 8f, -8f);
-        Place(levelSlab, TopLeft, TopLeft, new Vector2(-40f, -36f), new Vector2(610f, 72f));
-        TextMeshProUGUI levelText = AutoSize(Label(levelSlab.transform, "LevelText", "Fase 1 · 1/3", Theme.displayFont, 40f, Theme.paper), 24f);
-        Fill(levelText, 86f, 0f, 44f, 0f);
+        UiSlant levelSlab = Shadow(Slab(levelGroup, "LevelSlab", Theme.ink, 76f), Theme.accent, 0.8f);
+        Place(levelSlab, TopLeft, TopLeft, new Vector2(-40f, -Theme.safeY + 14f), new Vector2(660f, 76f));
+        TextMeshProUGUI levelText = AutoSize(Italic(Label(levelSlab.transform, "LevelText", "FASE 1 · 1/3", Theme.displayFont, Theme.sizeLabel + 6f, Theme.paper)), Theme.sizeMin + 6f);
+        Fill(levelText, textLeft, 0f, 48f, 0f);
 
-        UiSlant abilitiesTag = Slab(levelGroup, "AbilitiesTag", Theme.accentAlt, 38f);
-        Place(abilitiesTag, TopLeft, TopLeft, new Vector2(-40f, -122f), new Vector2(520f, 38f));
-        TextMeshProUGUI abilitiesText = AutoSize(Label(abilitiesTag.transform, "AbilitiesText", "Pulo duplo · Gancho", Theme.bodyFont, 24f, Theme.ink), 16f);
-        Fill(abilitiesText, 86f, 0f, 30f, 0f);
+        UiSlant abilitiesTag = Slab(levelGroup, "AbilitiesTag", Theme.accentAlt, 42f);
+        Place(abilitiesTag, TopLeft, TopLeft, new Vector2(-40f, -Theme.safeY - 82f), new Vector2(600f, 42f));
+        TextMeshProUGUI abilitiesText = AutoSize(Label(abilitiesTag.transform, "AbilitiesText", "PULO DUPLO · GANCHO 2/2", Theme.bodyFont, Theme.sizeCaption + 2f, Theme.ink), Theme.sizeMin);
+        Fill(abilitiesText, textLeft, 0f, 30f, 0f);
 
-        // Topo central: cronômetro grande, limite pequeno ao lado, barra de tempo e a meta numa etiqueta.
+        // Topo central: cronômetro grande, limite pequeno ao lado, barra segmentada e a meta numa etiqueta.
         RectTransform timerGroup = Place(Node("TimerGroup", panel), TopCenter, TopCenter, Vector2.zero, Vector2.zero);
-        Enter(timerGroup, new Vector2(0f, 280f), 0.1f, 0.32f);
+        Enter(timerGroup, new Vector2(0f, 280f), 0.1f);
 
-        UiSlant timeSlab = Slab(timerGroup, "TimeSlab", Theme.ink, 110f);
-        Place(timeSlab, TopCenter, TopCenter, new Vector2(0f, -30f), new Vector2(540f, 110f));
-        TextMeshProUGUI timeText = Label(timeSlab.transform, "TimeText", "00:00.0", Theme.displayFont, 88f, Theme.paper);
-        Place(timeText, MidLeft, MidLeft, new Vector2(46f, -2f), new Vector2(340f, 110f));
-        TextMeshProUGUI limitText = Label(timeSlab.transform, "LimitText", "/ 00:20.0", Theme.bodyFont, 28f, WithAlpha(Theme.paper, 0.72f), TextAlignmentOptions.BottomRight);
-        Place(limitText, BottomRight, BottomRight, new Vector2(-40f, 16f), new Vector2(160f, 40f));
+        const float slabHeight = 112f;
+        UiSlant timeSlab = Shadow(Slab(timerGroup, "TimeSlab", Theme.ink, slabHeight), Theme.accent, 0.8f);
+        Place(timeSlab, TopCenter, Center, new Vector2(0f, -Theme.safeY + 18f - slabHeight * 0.5f), new Vector2(560f, slabHeight));
+        TextMeshProUGUI timeText = Italic(Label(timeSlab.transform, "TimeText", "00:00.0", Theme.displayFont, Theme.sizeItem, Theme.paper));
+        Place(timeText, MidLeft, MidLeft, new Vector2(52f, -2f), new Vector2(360f, slabHeight));
+        TextMeshProUGUI limitText = Label(timeSlab.transform, "LimitText", "/ 00:20.0", Theme.bodyFont, Theme.sizeCaption + 4f, WithAlpha(Theme.paper, 0.75f), TextAlignmentOptions.BottomRight);
+        Place(limitText, BottomRight, BottomRight, new Vector2(-46f, 18f), new Vector2(170f, 40f));
 
-        UiSlant track = Slab(timerGroup, "TimeBarTrack", Theme.ink, 16f);
-        Place(track, TopCenter, TopCenter, new Vector2(-16f, -146f), new Vector2(540f, 16f));
-        UiSlant timeBar = Fill(Slab(track.transform, "TimeBar", Theme.accentAlt, 16f));
+        const float barHeight = 18f;
+        const int barSegments = 24;
+        UiSlant track = Slab(timerGroup, "TimeBarTrack", WithAlpha(Theme.ink, 0.85f), barHeight);
+        Place(track, TopCenter, TopCenter, new Vector2(-18f, -Theme.safeY - 104f), new Vector2(560f, barHeight));
+        track.Segments = barSegments;
+        track.SegmentGap = 5f;
+        UiSlant timeBar = Fill(Slab(track.transform, "TimeBar", Theme.accentAlt, barHeight));
+        timeBar.Segments = barSegments;
+        timeBar.SegmentGap = 5f;
         timeBar.Fill = 0f;
 
-        UiSlant targetChip = Slab(timerGroup, "TargetChip", Theme.highlight, 44f);
-        Place(targetChip, TopCenter, TopCenter, new Vector2(170f, -172f), new Vector2(260f, 44f), -3f);
-        TextMeshProUGUI targetText = Label(targetChip.transform, "TargetText", "Alvo 00:12.0", Theme.displayFont, 28f, Theme.ink, TextAlignmentOptions.Center);
-        Fill(targetText);
+        TextMeshProUGUI targetText = Chip(timerGroup, "TargetChip", "ALVO 00:12.0", Theme.highlight, Theme.ink, 46f, Theme.sizeLabel - 6f);
+        Place((RectTransform)targetText.transform.parent, TopCenter, TopCenter, new Vector2(180f, -Theme.safeY - 132f), new Vector2(270f, 46f), -3f);
 
         SetRef(view, "levelText", levelText);
         SetRef(view, "timeText", timeText);
@@ -129,83 +125,88 @@ public static partial class UiBuilder
         SetRef(view, "abilitiesRoot", abilitiesTag.gameObject);
         SetRef(view, "limitText", limitText);
         SetRef(view, "timeBar", timeBar);
+        SetRef(view, "timePlate", timeSlab);
+        SetRef(view, "warningPulseTarget", timeSlab.transform);
         SetValue(view, "digitWidthEm", p => p.floatValue = 0.46f);
         SetValue(view, "normalColor", p => p.colorValue = Theme.paper);
-        SetValue(view, "warningColor", p => p.colorValue = Theme.accent);
+        SetValue(view, "warningColor", p => p.colorValue = Theme.ink);
+        SetValue(view, "warningAccentColor", p => p.colorValue = Theme.accent);
     }
 
-    // ───────────────────────────── Resultado da fase ─────────────────────────────
+    // ───────────────────────────── Resultado da fase (§6.2) ─────────────────────────────
 
     private static void BuildLevelResult(LevelResultView view)
     {
         RectTransform panel = ResetPanel(view, true);
+        var stampPosition = new Vector2(560f, 70f);
+
+        Backdrop(panel, stampPosition, BottomLeft);
 
         // Tudo que é "manchete" vive num eixo inclinado: faixa clara atravessando a tela, com o tempo em cima dela.
         RectTransform tilted = Place(Node("Tilted", panel), Center, Center, new Vector2(0f, 40f), Vector2.zero, Theme.tilt * 1.5f);
 
         UiSlant accentBand = Slab(tilted, "AccentBand", Theme.accent, 44f);
         Place(accentBand, Center, Center, new Vector2(0f, -128f), new Vector2(2900f, 44f));
-        Enter(accentBand, new Vector2(2600f, 0f), 0.06f, 0.42f);
+        Enter(accentBand, new Vector2(2600f, 0f), 0.06f, 0.36f);
 
         UiSlant band = Slab(tilted, "Band", Theme.paper, 320f);
         Place(band, Center, Center, new Vector2(0f, 70f), new Vector2(2900f, 320f));
-        Enter(band, new Vector2(-2600f, 0f), 0f, 0.38f);
+        Enter(band, new Vector2(-2600f, 0f), 0f, 0.34f);
 
-        UiSlant tag = Slab(tilted, "Tag", Theme.accent, 48f);
-        Place(tag, Center, MidLeft, new Vector2(-830f, 262f), new Vector2(340f, 48f));
-        Enter(tag, new Vector2(-400f, 0f), 0.16f);
-        Fill(Label(tag.transform, "TagText", "Fase concluída", Theme.displayFont, 28f, Theme.paper, TextAlignmentOptions.Center));
+        TextMeshProUGUI tag = Chip(tilted, "Tag", "FASE CONCLUÍDA", Theme.accent, Theme.ink, 52f, Theme.sizeLabel - 6f);
+        Place((RectTransform)tag.transform.parent, Center, MidLeft, new Vector2(-830f, 262f), new Vector2(380f, 52f));
+        Enter(tag.transform.parent, new Vector2(-400f, 0f), 0.16f);
 
-        TextMeshProUGUI titleText = AutoSize(Label(tilted, "TitleText", "Fase 1", Theme.displayFont, 100f, Theme.ink), 48f);
+        TextMeshProUGUI titleText = AutoSize(Italic(Label(tilted, "TitleText", "FASE 1", Theme.displayFont, 100f, Theme.ink)), 48f);
         Place(titleText, Center, MidLeft, new Vector2(-800f, 156f), new Vector2(980f, 120f));
         Enter(titleText, new Vector2(-500f, 0f), 0.14f);
 
-        TextMeshProUGUI timeText = Label(tilted, "TimeText", "00:10.0", Theme.displayFont, 168f, Theme.ink);
-        Place(timeText, Center, MidLeft, new Vector2(-806f, 14f), new Vector2(900f, 180f));
+        TextMeshProUGUI timeText = Italic(Label(tilted, "TimeText", "00:10.0", Theme.displayFont, Theme.sizeHero, Theme.ink));
+        Place(timeText, Center, MidLeft, new Vector2(-806f, 6f), new Vector2(1000f, 200f));
         Enter(timeText, new Vector2(-500f, 0f), 0.2f);
 
-        UiSlant targetChip = Slab(tilted, "TargetChip", Theme.highlight, 54f);
-        Place(targetChip, Center, MidLeft, new Vector2(-800f, -210f), new Vector2(340f, 54f));
-        Enter(targetChip, new Vector2(-400f, 0f), 0.26f);
-        TextMeshProUGUI targetText = Label(targetChip.transform, "TargetText", "Alvo 00:12.0", Theme.displayFont, 32f, Theme.ink, TextAlignmentOptions.Center);
-        Fill(targetText);
+        TextMeshProUGUI targetText = Chip(tilted, "TargetChip", "ALVO 00:12.0", Theme.highlight, Theme.ink, 56f, Theme.sizeLabel - 4f);
+        Place((RectTransform)targetText.transform.parent, Center, MidLeft, new Vector2(-800f, -212f), new Vector2(360f, 56f));
+        Enter(targetText.transform.parent, new Vector2(-400f, 0f), 0.26f);
 
-        UiSlant limitChip = Shadow(Slab(tilted, "LimitChip", Theme.ink, 54f), Theme.accentAlt, 8f, -8f);
-        Place(limitChip, Center, MidLeft, new Vector2(-430f, -210f), new Vector2(360f, 54f));
-        Enter(limitChip, new Vector2(-400f, 0f), 0.3f);
-        TextMeshProUGUI limitText = Label(limitChip.transform, "LimitText", "Limite 00:20.0", Theme.displayFont, 32f, Theme.paper, TextAlignmentOptions.Center);
-        Fill(limitText);
+        TextMeshProUGUI limitText = Chip(tilted, "LimitChip", "LIMITE 00:20.0", Theme.ink, Theme.paper, 56f, Theme.sizeLabel - 4f, Theme.accentAlt);
+        Place((RectTransform)limitText.transform.parent, Center, MidLeft, new Vector2(-420f, -212f), new Vector2(380f, 56f));
+        Enter(limitText.transform.parent, new Vector2(-400f, 0f), 0.3f);
 
-        // Nota: carimbada por cima, girada contra o eixo da faixa.
-        RectTransform stamp = Place(Node("GradeStamp", tilted), Center, Center, new Vector2(560f, 30f), new Vector2(440f, 520f), -12f);
-        Enter(stamp, Vector2.zero, 0.34f, 0.3f, 2.4f, 30f);
-        UiSlant stampPlate = Fill(Shadow(Slab(stamp, "Plate", Theme.ink, 520f, 0.6f), Theme.accent, 20f, -20f));
-        TextMeshProUGUI gradeLabel = Label(stamp, "GradeLabel", "Nota", Theme.displayFont, 36f, Theme.paper);
-        Place(gradeLabel, TopLeft, TopLeft, new Vector2(74f, -26f), new Vector2(200f, 44f));
-        TextMeshProUGUI gradeText = Label(stamp, "GradeText", "S", Theme.displayFont, 400f, Theme.paper, TextAlignmentOptions.Center);
-        Fill(gradeText, 0f, -10f, 0f, 30f);
+        // Nota: carimbo de quadrinho batido por cima, girado contra o eixo da faixa. A view tinge a estrela com a cor
+        // da nota; a letra fica ink (contraste com qualquer uma das quatro cores).
+        RectTransform stamp = Place(Node("GradeStamp", tilted), Center, Center, stampPosition - new Vector2(0f, 40f), new Vector2(520f, 520f), -12f);
+        Enter(stamp, Vector2.zero, 0.34f, 0.26f, 2.4f, 30f);
+        UiBurst star = Stamp(stamp, "Star", Theme.accent, new Vector2(520f, 520f));
+        TextMeshProUGUI gradeLabel = Chip(stamp, "GradeTag", "NOTA", Theme.ink, Theme.paper, 50f, Theme.sizeLabel - 6f);
+        Place((RectTransform)gradeLabel.transform.parent, TopLeft, TopLeft, new Vector2(70f, -40f), new Vector2(150f, 50f), 6f);
+        TextMeshProUGUI gradeText = Label(stamp, "GradeText", "S", PunchFont("SABC"), 330f, Theme.ink, TextAlignmentOptions.Center);
+        Fill(gradeText, 0f, 10f, 0f, 0f);
 
-        RectTransform continueRoot = Place(Node("ContinueButton", panel), BottomRight, BottomRight, new Vector2(-130f, 96f), new Vector2(480f, 100f), Theme.tilt * 0.75f);
+        RectTransform continueRoot = Place(Node("ContinueButton", panel), BottomRight, BottomRight, new Vector2(-Theme.safeX, Theme.safeY + 100f), new Vector2(480f, 100f), Theme.tilt * 0.75f);
         Enter(continueRoot, new Vector2(700f, 0f), 0.36f);
-        Button continueButton = SkinButton(continueRoot, "Continuar", 52f, out TextMeshProUGUI continueLabel);
+        Button continueButton = PlateButton(continueRoot, "CONTINUAR", Theme.sizeHeading - 6f, out TextMeshProUGUI continueLabel);
+
+        PromptBar(panel, PromptConfirm);
 
         SetRef(view, "titleText", titleText);
         SetRef(view, "timeText", timeText);
         SetRef(view, "targetText", targetText);
         SetRef(view, "limitText", limitText);
         SetRef(view, "gradeText", gradeText);
+        SetRef(view, "gradePlate", star);
         SetRef(view, "continueButton", continueButton);
         SetRef(view, "continueLabel", continueLabel);
         SetValue(view, "gradeColors", p =>
         {
-            // Ordem de PerformanceGrade: C, B, A, S.
-            Color[] colors = { WithAlpha(Theme.paper, 0.8f), Theme.accentAlt, Theme.highlight, Theme.accent };
+            // Ordem de PerformanceGrade: C, B, A, S. A letra é o sinal principal; a cor reforça.
+            Color[] colors = { Theme.paper, Theme.accentAlt, Theme.highlight, Theme.accent };
             p.arraySize = colors.Length;
             for (int i = 0; i < colors.Length; i++) p.GetArrayElementAtIndex(i).colorValue = colors[i];
         });
     }
 
-    // ───────────────────────────── Escolha de upgrade ─────────────────────────────
+    // ───────────────────────────── Escolha de upgrade (§6.3) ─────────────────────────────
 
     private static void RebuildCardPrefab()
     {
@@ -219,8 +220,8 @@ public static partial class UiBuilder
                 return;
             }
 
-            const float width = 400f;
-            const float height = 580f;
+            const float width = 440f;
+            const float height = 620f;
             const float slantScale = 0.3f;
             float skew = height * Theme.slant * slantScale;
 
@@ -239,14 +240,21 @@ public static partial class UiBuilder
 
             // Raiz: posicionada pelo layout. Enter: entrada. Visual: o que sobe/cresce quando a carta está selecionada.
             RectTransform enter = Fill(Node("Enter", root.transform));
-            Enter(enter, new Vector2(0f, -760f), 0.12f, 0.34f);
+            Enter(enter, new Vector2(0f, -760f), 0.12f, 0.32f);
             RectTransform visual = Fill(Node("Visual", enter));
 
-            // Bloco de trás na cor da raridade, deslocado: a "sombra" colorida da carta.
-            UiSlant back = Fill(Slab(visual, "RarityBack", Theme.paper, height, slantScale), 16f, -16f, -16f, 16f);
+            // Bloco de trás na cor da raridade, deslocado: a sombra dura colorida da carta.
+            UiSlant back = Fill(Slab(visual, "RarityBack", Theme.paper, height, slantScale), 18f, -18f, -18f, 18f);
+
+            // Moldura clara: só aparece na carta em foco.
+            UiSlant frame = Fill(Slab(visual, "SelectFrame", Theme.paper, height, slantScale), -12f, -12f, -12f, -12f);
 
             UiSlant plate = Fill(Slab(visual, "Plate", Theme.ink, height, slantScale));
             plate.raycastTarget = true;
+
+            // Retícula da raridade no canto superior direito (atrás do ícone, longe do texto pequeno).
+            UiHalftone halftone = Halftone(visual, "RarityHalftone", WithAlpha(Theme.paper, 0.45f), TopRight, TopRight, new Vector2(-6f, -16f),
+                new Vector2(220f, 150f), new Vector2(1f, 1f), new Vector2(0.3f, 0.2f), 15f, 13f);
 
             UiSlant strip = Slab(visual, "RarityStrip", Theme.paper, 16f, slantScale);
             var stripRt = (RectTransform)strip.transform;
@@ -256,34 +264,35 @@ public static partial class UiBuilder
             stripRt.offsetMin = new Vector2(skew * 0.5f, -16f);
             stripRt.offsetMax = new Vector2(skew * 0.5f, 0f);
 
-            TextMeshProUGUI keyHint = Label(visual, "KeyHint", "1", Theme.displayFont, 280f, WithAlpha(Theme.paper, 0.07f), TextAlignmentOptions.BottomRight);
-            Place(keyHint, BottomRight, BottomRight, new Vector2(-30f, -10f), new Vector2(260f, 300f));
+            TextMeshProUGUI keyHint = Italic(Label(visual, "KeyHint", "1", Theme.displayFont, 300f, WithAlpha(Theme.paper, 0.07f), TextAlignmentOptions.BottomRight));
+            Place(keyHint, BottomRight, BottomRight, new Vector2(-30f, -16f), new Vector2(260f, 320f));
 
-            TextMeshProUGUI rarityText = Label(visual, "RarityText", "Raridade", Theme.bodyFont, 28f, Theme.paper);
-            Place(rarityText, TopLeft, TopLeft, new Vector2(58f, -40f), new Vector2(230f, 40f));
+            TextMeshProUGUI rarityText = Label(visual, "RarityText", "RARIDADE", Theme.bodyFont, Theme.sizeCaption + 2f, Theme.paper);
+            Place(rarityText, TopLeft, TopLeft, new Vector2(60f, -40f), new Vector2(200f, 40f));
 
             var icon = Node("Icon", visual).gameObject.AddComponent<Image>();
             icon.raycastTarget = false;
             icon.preserveAspect = true;
-            Place(icon, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-36f, -36f), new Vector2(92f, 92f));
+            Place(icon, TopRight, TopRight, new Vector2(-40f, -40f), new Vector2(96f, 96f));
 
-            TextMeshProUGUI nameText = AutoSize(Label(visual, "NameText", "Nome do upgrade", Theme.displayFont, 54f, Theme.paper, TextAlignmentOptions.TopLeft, true), 30f);
-            Place(nameText, TopLeft, TopLeft, new Vector2(52f, -100f), new Vector2(310f, 150f));
+            TextMeshProUGUI nameText = AutoSize(Italic(Label(visual, "NameText", "NOME DO UPGRADE", Theme.displayFont, Theme.sizeHeading - 4f, Theme.paper, TextAlignmentOptions.TopLeft, true)), 32f);
+            nameText.lineSpacing = -24f; // tipo empilhado, linhas coladas como nas referências
+            Place(nameText, TopLeft, TopLeft, new Vector2(56f, -100f), new Vector2(330f, 150f));
 
-            TextMeshProUGUI descriptionText = AutoSize(Label(visual, "DescriptionText", "Descrição do upgrade.", Theme.bodyFont, 27f, WithAlpha(Theme.paper, 0.86f), TextAlignmentOptions.TopLeft, true, false), 18f);
-            Place(descriptionText, TopLeft, TopLeft, new Vector2(46f, -268f), new Vector2(310f, 210f));
+            TextMeshProUGUI descriptionText = AutoSize(Label(visual, "DescriptionText", "Descrição do upgrade.", Theme.bodyFont, Theme.sizeBody - 2f, WithAlpha(Theme.paper, 0.88f), TextAlignmentOptions.TopLeft, true, false), Theme.sizeMin);
+            Place(descriptionText, TopLeft, TopLeft, new Vector2(48f, -268f), new Vector2(350f, 250f));
 
-            TextMeshProUGUI stackText = Label(visual, "StackText", "Até 2×", Theme.bodyFont, 24f, Theme.highlight, TextAlignmentOptions.BottomLeft);
-            Place(stackText, BottomLeft, BottomLeft, new Vector2(36f, 44f), new Vector2(300f, 36f));
+            TextMeshProUGUI stackText = Label(visual, "StackText", "ATÉ 2×", Theme.displayFont, Theme.sizeCaption + 2f, Theme.highlight, TextAlignmentOptions.BottomLeft);
+            Place(stackText, BottomLeft, BottomLeft, new Vector2(40f, 46f), new Vector2(300f, 36f));
 
             // Barra de seleção na base: aparece só na carta em foco.
-            UiSlant selectBar = Slab(visual, "SelectBar", Theme.accent, 18f, slantScale);
+            UiSlant selectBar = Slab(visual, "SelectBar", Theme.accent, 20f, slantScale);
             var barRt = (RectTransform)selectBar.transform;
             barRt.anchorMin = new Vector2(0f, 0f);
             barRt.anchorMax = new Vector2(1f, 0f);
             barRt.pivot = new Vector2(0.5f, 0f);
             barRt.offsetMin = new Vector2(-skew * 0.5f, 0f);
-            barRt.offsetMax = new Vector2(-skew * 0.5f, 18f);
+            barRt.offsetMax = new Vector2(-skew * 0.5f, 20f);
 
             var button = root.GetComponent<Button>();
             if (button == null) button = root.AddComponent<Button>();
@@ -291,9 +300,9 @@ public static partial class UiBuilder
             button.targetGraphic = plate;
 
             var skin = root.AddComponent<UiSlantButton>();
-            skin.Bind(button, visual, plate, null, selectBar);
-            skin.SetColors(Theme.ink, new Color(0.11f, 0.11f, 0.18f, 1f), Theme.paper, Theme.paper);
-            skin.SetMotion(1.06f, new Vector2(0f, 30f), -1.5f);
+            skin.Bind(button, visual, plate, null, selectBar, frame);
+            skin.SetColors(Theme.ink, Color.Lerp(Theme.ink, Theme.ground, 0.7f), Theme.paper, Theme.paper);
+            skin.SetMotion(1.06f, new Vector2(0f, 30f), -1.5f, 0.05f);
 
             SetRef(view, "button", button);
             SetRef(view, "background", strip);
@@ -303,6 +312,7 @@ public static partial class UiBuilder
             SetRef(view, "descriptionText", descriptionText);
             SetRef(view, "rarityText", rarityText);
             SetRef(view, "stackText", stackText);
+            SetRefs(view, "rarityTinted", halftone);
 
             PrefabUtility.SaveAsPrefabAsset(root, CardPath);
         }
@@ -316,17 +326,12 @@ public static partial class UiBuilder
     {
         RectTransform panel = ResetPanel(view, true);
 
-        RectTransform header = Place(Node("Header", panel), TopLeft, TopLeft, Vector2.zero, Vector2.zero, Theme.tilt);
-        Enter(header, new Vector2(-1400f, 0f), 0f, 0.36f);
-        UiSlant titleSlab = Shadow(Slab(header, "TitleSlab", Theme.accent, 150f), Theme.paper, 14f, -14f);
-        Place(titleSlab, TopLeft, TopLeft, new Vector2(-70f, -96f), new Vector2(1230f, 150f));
-        TextMeshProUGUI titleText = AutoSize(Label(titleSlab.transform, "TitleText", "Escolha um upgrade", Theme.displayFont, 104f, Theme.paper), 60f);
-        if (Theme.displayShadowMaterial != null) titleText.fontSharedMaterial = Theme.displayShadowMaterial;
-        Fill(titleText, 130f, 0f, 60f, 0f);
+        Backdrop(panel, null, TopRight);
+        TextMeshProUGUI titleText = TitleBlock(panel, "ESCOLHA UM UPGRADE");
 
-        RectTransform cards = Place(Node("Cards", panel), Center, Center, new Vector2(0f, -80f), new Vector2(1500f, 620f));
+        RectTransform cards = Place(Node("Cards", panel), Center, Center, new Vector2(0f, -70f), new Vector2(1640f, 680f));
         var layout = cards.gameObject.AddComponent<HorizontalLayoutGroup>();
-        layout.spacing = 70f;
+        layout.spacing = 72f;
         layout.childAlignment = TextAnchor.MiddleCenter;
         layout.childControlWidth = false;
         layout.childControlHeight = false;
@@ -342,13 +347,12 @@ public static partial class UiBuilder
             cardViews[i] = card.GetComponent<UpgradeCardView>();
 
             // Entrada em cascata e o número da tecla que escolhe a carta.
-            card.GetComponentInChildren<UiEnter>(true).Setup(new Vector2(0f, -760f), 0.12f + i * 0.08f, 0.34f);
+            card.GetComponentInChildren<UiEnter>(true).Setup(new Vector2(0f, -760f), Stagger(i, 0.12f) + i * 0.02f, 0.32f);
             Transform hint = card.transform.Find("Enter/Visual/KeyHint");
             if (hint != null) hint.GetComponent<TextMeshProUGUI>().text = (i + 1).ToString();
         }
 
-        TextMeshProUGUI footer = Label(panel, "Hint", "1 · 2 · 3 ou clique para escolher", Theme.bodyFont, 30f, WithAlpha(Theme.paper, 0.75f), TextAlignmentOptions.Center);
-        Place(footer, BottomCenter, BottomCenter, new Vector2(0f, 64f), new Vector2(1200f, 44f));
+        PromptBar(panel, PromptChoose, PromptConfirm);
 
         SetRef(view, "titleText", titleText);
         SetValue(view, "cards", p =>
@@ -358,52 +362,68 @@ public static partial class UiBuilder
         });
     }
 
-    // ───────────────────────────── Fim de run ─────────────────────────────
+    // ───────────────────────────── Fim de run (§6.4) ─────────────────────────────
 
     private static void BuildRunEnd(RunEndView view)
     {
-        RectTransform panel = ResetPanel(view, true, 1.1f);
+        RectTransform panel = ResetPanel(view, true, 1.05f);
 
-        // Manchete: faixa preta inclinada com o título na cor do desfecho (a view escolhe a cor).
-        RectTransform tilted = Place(Node("Tilted", panel), TopCenter, TopCenter, new Vector2(0f, -250f), Vector2.zero, Theme.tilt * 1.25f);
+        Backdrop(panel, new Vector2(-480f, 260f), TopRight);
 
-        UiSlant band = Shadow(Slab(tilted, "Band", Theme.ink, 250f), Theme.accent, 0f, -26f);
+        // Fita no eixo oposto ao da manchete: aparece à esquerda e some atrás da faixa à direita.
+        Tape(panel, "CYBER DELIVERY", Theme.highlight, Theme.ink, Theme.ink, new Vector2(0f, 452f), 2600f, 64f, -3f);
+
+        // Manchete: faixa ink inclinada com o título no tom do desfecho (a view escolhe a cor) e um filete do mesmo tom.
+        RectTransform tilted = Place(Node("Tilted", panel), TopCenter, TopCenter, new Vector2(0f, -290f), Vector2.zero, Theme.tilt * 1.25f);
+
+        // Placa chapada atrás do corpo: os raios ficam só na moldura, nunca atrás do texto pequeno (§2.5).
+        UiSlant bodyPlate = Slab(tilted, "BodyPlate", WithAlpha(Theme.ground, 0.97f), 900f, 0f);
+        Place(bodyPlate, Center, TopCenter, new Vector2(0f, -190f), new Vector2(2900f, 900f));
+        Enter(bodyPlate, new Vector2(0f, -500f), 0.1f);
+
+        UiSlant outcomeBand = Slab(tilted, "OutcomeBand", Theme.highlight, 30f);
+        Place(outcomeBand, Center, Center, new Vector2(0f, -150f), new Vector2(2900f, 30f));
+        Enter(outcomeBand, new Vector2(2600f, 0f), 0.06f, 0.36f);
+
+        UiSlant band = Slab(tilted, "Band", Theme.ink, 250f);
         Place(band, Center, Center, Vector2.zero, new Vector2(2900f, 250f));
-        Enter(band, new Vector2(-2600f, 0f), 0f, 0.38f);
+        Enter(band, new Vector2(-2600f, 0f), 0f, 0.34f);
 
-        TextMeshProUGUI titleText = AutoSize(Label(tilted, "TitleText", "Vitória!", Theme.displayFont, 200f, Theme.highlight), 110f);
+        TextMeshProUGUI titleText = AutoSize(Italic(Label(tilted, "TitleText", "VITÓRIA!", PunchFont("VITÓRIA! FIM DA RUN"), Theme.sizeHero, Theme.highlight)), 110f);
         Place(titleText, Center, MidLeft, new Vector2(-830f, -2f), new Vector2(1600f, 240f));
         Enter(titleText, new Vector2(-700f, 0f), 0.12f);
 
-        UiSlant reasonSlab = Slab(tilted, "ReasonSlab", Theme.paper, 64f);
-        Place(reasonSlab, Center, MidLeft, new Vector2(-790f, -182f), new Vector2(1040f, 64f));
-        Enter(reasonSlab, new Vector2(-600f, 0f), 0.2f);
-        TextMeshProUGUI reasonText = AutoSize(Label(reasonSlab.transform, "ReasonText", "Todas as fases concluídas!", Theme.displayFont, 38f, Theme.ink), 22f);
+        TextMeshProUGUI reasonText = Chip(tilted, "ReasonSlab", "TODAS AS FASES CONCLUÍDAS!", Theme.paper, Theme.ink, 64f, Theme.sizeLabel);
+        reasonText.alignment = TextAlignmentOptions.MidlineLeft;
         Fill(reasonText, 44f, 0f, 36f, 0f);
+        Place((RectTransform)reasonText.transform.parent, Center, MidLeft, new Vector2(-790f, -222f), new Vector2(1040f, 64f));
+        Enter(reasonText.transform.parent, new Vector2(-600f, 0f), 0.2f);
 
         // Corpo: resumo e fases à esquerda, upgrades à direita.
         RectTransform body = Fill(Node("Body", panel));
-        Enter(body, new Vector2(0f, -120f), 0.26f, 0.3f);
+        Enter(body, new Vector2(0f, -120f), 0.26f);
 
-        TextMeshProUGUI summaryText = AutoSize(Label(body, "SummaryText", "3/3 fases · 00:45.0", Theme.displayFont, 76f, Theme.paper), 40f);
-        Place(summaryText, MidLeft, MidLeft, new Vector2(150f, -70f), new Vector2(820f, 96f));
+        TextMeshProUGUI summaryText = AutoSize(Italic(Label(body, "SummaryText", "3/3 FASES · 00:45.0", Theme.displayFont, 76f, Theme.paper)), 40f);
+        Place(summaryText, MidLeft, MidLeft, new Vector2(Theme.safeX + 54f, -150f), new Vector2(820f, 96f));
 
         UiSlant rule = Slab(body, "Rule", Theme.accentAlt, 10f);
-        Place(rule, MidLeft, MidLeft, new Vector2(150f, -128f), new Vector2(760f, 10f));
+        Place(rule, MidLeft, MidLeft, new Vector2(Theme.safeX + 54f, -208f), new Vector2(760f, 10f));
 
-        TextMeshProUGUI levelsText = Label(body, "LevelsText", "Fase 1 · 00:10.0 · S", Theme.bodyFont, 34f, Theme.paper, TextAlignmentOptions.TopLeft);
-        Place(levelsText, MidLeft, TopLeft, new Vector2(154f, -156f), new Vector2(800f, 300f));
+        TextMeshProUGUI levelsText = Label(body, "LevelsText", "FASE 1 · 00:10.0 · S", Theme.bodyFont, Theme.sizeBody + 4f, Theme.paper, TextAlignmentOptions.TopLeft);
+        Place(levelsText, MidLeft, TopLeft, new Vector2(Theme.safeX + 58f, -236f), new Vector2(800f, 260f));
         levelsText.lineSpacing = 12f;
 
-        TextMeshProUGUI upgradesText = AutoSize(Label(body, "UpgradesText", "Upgrades: nenhum", Theme.bodyFont, 30f, WithAlpha(Theme.paper, 0.9f), TextAlignmentOptions.TopLeft, true, false), 20f);
-        Place(upgradesText, Center, TopLeft, new Vector2(100f, -156f), new Vector2(720f, 250f));
+        TextMeshProUGUI upgradesText = AutoSize(Label(body, "UpgradesText", "Upgrades: nenhum", Theme.bodyFont, Theme.sizeBody, WithAlpha(Theme.paper, 0.9f), TextAlignmentOptions.TopLeft, true, false), Theme.sizeMin);
+        Place(upgradesText, Center, TopLeft, new Vector2(100f, -236f), new Vector2(720f, 230f));
 
-        TextMeshProUGUI seedText = Label(panel, "SeedText", "Seed 0", Theme.bodyFont, 22f, WithAlpha(Theme.paper, 0.45f), TextAlignmentOptions.BottomLeft);
-        Place(seedText, BottomLeft, BottomLeft, new Vector2(60f, 40f), new Vector2(500f, 30f));
+        TextMeshProUGUI seedText = Label(panel, "SeedText", "Seed 0", Theme.bodyFont, Theme.sizeCaption, WithAlpha(Theme.paper, 0.5f), TextAlignmentOptions.BottomLeft);
+        Place(seedText, BottomLeft, BottomLeft, new Vector2(Theme.safeX, Theme.safeY), new Vector2(500f, 30f));
 
-        RectTransform menuRoot = Place(Node("MenuButton", panel), BottomRight, BottomRight, new Vector2(-130f, 96f), new Vector2(540f, 100f), Theme.tilt * 0.75f);
+        RectTransform menuRoot = Place(Node("MenuButton", panel), BottomRight, BottomRight, new Vector2(-Theme.safeX, Theme.safeY + 100f), new Vector2(560f, 100f), Theme.tilt * 0.75f);
         Enter(menuRoot, new Vector2(700f, 0f), 0.36f);
-        Button menuButton = SkinButton(menuRoot, "Voltar ao menu", 52f, out _);
+        Button menuButton = PlateButton(menuRoot, "VOLTAR AO MENU", Theme.sizeHeading - 6f, out _);
+
+        PromptBar(panel, PromptConfirm);
 
         SetRef(view, "titleText", titleText);
         SetRef(view, "reasonText", reasonText);
@@ -412,7 +432,56 @@ public static partial class UiBuilder
         SetRef(view, "upgradesText", upgradesText);
         SetRef(view, "seedText", seedText);
         SetRef(view, "menuButton", menuButton);
+        SetRefs(view, "outcomeTinted", outcomeBand);
         SetValue(view, "victoryColor", p => p.colorValue = Theme.highlight);
         SetValue(view, "defeatColor", p => p.colorValue = Theme.accent);
+    }
+
+    // ───────────────────────────── Minimapa (prefab das fases) ─────────────────────────────
+
+    public static void RebuildMinimap()
+    {
+        if (Theme == null) Theme = EnsureTheme();
+
+        GameObject root = PrefabUtility.LoadPrefabContents(MinimapPath);
+        try
+        {
+            var container = root.transform.Find("Container") as RectTransform;
+            Transform frameTransform = container != null ? container.Find("Frame") : null;
+            if (frameTransform == null)
+            {
+                Debug.LogError("[UI] - Minimap sem Container/Frame; prefab não alterado");
+                return;
+            }
+
+            // Canto superior direito, dentro da zona segura (o HUD ocupa os outros dois cantos de cima).
+            container.anchoredPosition = new Vector2(-Theme.safeX, -Theme.safeY);
+
+            // Moldura: placa ink com sombra accent em vez do retângulo preto translúcido.
+            GameObject frame = frameTransform.gameObject;
+            Remove<Image>(frame);
+            UiSlant plate = frame.GetComponent<UiSlant>();
+            if (plate == null) plate = frame.AddComponent<UiSlant>();
+            plate.color = WithAlpha(Theme.ink, 0.92f);
+            plate.Skew = 0f;
+            plate.ShadowColor = Theme.accent;
+            plate.ShadowOffset = Theme.shadowOffset * 0.8f;
+            plate.raycastTarget = false;
+            Fill(plate, -10f, -10f, -10f, -10f);
+
+            Transform marker = container.Find("Map/PlayerMarker");
+            if (marker != null && marker.TryGetComponent(out Image markerImage)) markerImage.color = Theme.highlight;
+
+            Transform oldTag = container.Find("MapTag");
+            if (oldTag != null) Object.DestroyImmediate(oldTag.gameObject);
+            TextMeshProUGUI tag = Chip(container, "MapTag", "MAPA", Theme.accentAlt, Theme.ink, 36f, Theme.sizeCaption);
+            Place((RectTransform)tag.transform.parent, TopLeft, BottomLeft, new Vector2(-14f, -8f), new Vector2(110f, 36f));
+
+            PrefabUtility.SaveAsPrefabAsset(root, MinimapPath);
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(root);
+        }
     }
 }

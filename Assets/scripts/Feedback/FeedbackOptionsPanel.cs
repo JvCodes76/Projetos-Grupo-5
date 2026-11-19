@@ -21,6 +21,7 @@ public sealed class FeedbackOptionsPanel : MonoBehaviour
     private TextMeshProUGUI rumbleValue;
     private TextMeshProUGUI freezeValue;
     private TextMeshProUGUI flashesValue;
+    private TextMeshProUGUI motionValue;
     private Button firstButton;
     private bool built;
 
@@ -63,6 +64,7 @@ public sealed class FeedbackOptionsPanel : MonoBehaviour
         OptionRow(column, "Vibração do controle", () => FeedbackSettings.RumbleScale = NextStep(FeedbackSettings.RumbleScale), out rumbleValue);
         OptionRow(column, "Congelar no impacto", () => FeedbackSettings.FreezeEnabled = !FeedbackSettings.FreezeEnabled, out freezeValue);
         OptionRow(column, "Reduzir flashes", () => FeedbackSettings.ReduceFlashes = !FeedbackSettings.ReduceFlashes, out flashesValue);
+        OptionRow(column, "Movimento da UI", () => FeedbackSettings.ReduceUiMotion = !FeedbackSettings.ReduceUiMotion, out motionValue);
 
         RectTransform footer = MenuUi.Row(column, 44f, 16f);
         MenuUi.Weight(MenuUi.Button(footer, "RESTAURAR PADRÃO", style, FeedbackSettings.ResetToDefaults, out _), 1f);
@@ -85,6 +87,7 @@ public sealed class FeedbackOptionsPanel : MonoBehaviour
         rumbleValue.text = Percent(FeedbackSettings.RumbleScale);
         freezeValue.text = FeedbackSettings.FreezeEnabled ? "LIGADO" : "DESLIGADO";
         flashesValue.text = FeedbackSettings.ReduceFlashes ? "SIM" : "NÃO";
+        motionValue.text = FeedbackSettings.ReduceUiMotion ? "REDUZIDO" : "COMPLETO";
     }
 
     private static float NextStep(float current)
