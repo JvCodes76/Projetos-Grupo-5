@@ -37,6 +37,14 @@ public class RunManager : MonoBehaviour
     [Tooltip("Pausa o jogo (timeScale = 0) ao concluir a fase, enquanto o resultado e as ofertas estão na tela.")]
     [SerializeField] private bool pauseOnLevelResult = true;
 
+    [Header("Morte")]
+    [Tooltip("Escala de tempo da câmera lenta depois da morte (1 = sem câmera lenta).")]
+    [Range(0.05f, 1f)] [SerializeField] private float deathSlowScale = 0.3f;
+    [Tooltip("Duração da câmera lenta (s, tempo real). Use o mesmo valor do 'Defeat Show Delay' da RunEndView: o tempo volta ao normal quando a tela de fim aparece.")]
+    [Min(0f)] [SerializeField] private float deathSlowSeconds = 1.2f;
+    [Tooltip("Tempo (s, tempo real) para o jogo desacelerar até a escala da câmera lenta.")]
+    [Min(0f)] [SerializeField] private float deathSlowEaseSeconds = 0.15f;
+
     [Header("Debug")]
     [Tooltip("Liga EventBusRegistry.LogRaises: loga todo Raise do bus.")]
     [SerializeField] private bool logEventBus; // [DEBUG]
@@ -51,6 +59,10 @@ public class RunManager : MonoBehaviour
 
     // [DEBUG] Cópia do RunConfig criada pelo ModMenu para começar a run numa fase do meio (null fora disso).
     private RunConfig debugConfig;
+
+    // Câmera lenta da morte em andamento (null fora dela) e a última escala que ela aplicou.
+    private Coroutine deathSlowMotion;
+    private float deathSlowApplied;
 
     /// <summary>Fase atual da run. Leitura para ferramentas e para o smoke test da 4.2; as views não usam.</summary>
     public RunPhase Phase => flow != null ? flow.Phase : RunPhase.Menu;
@@ -134,6 +146,8 @@ public class RunManager : MonoBehaviour
         int seed = config.UseFixedSeed ? config.FixedSeed : Environment.TickCount; // ADR-21
 
         if (!flow.StartRun(config, seed)) return false;
+
+        StopDeathSlowMotion();
 
         RunState state = flow.State;
         Debug.Log($"[RunManager] - Run iniciada (seed {seed}, {state.LevelCount} fases)");
@@ -296,7 +310,53 @@ public class RunManager : MonoBehaviour
         }
 
         Debug.Log($"[RunManager] - Jogador morreu ({evt.Cause}) na fase {flow.State.CurrentLevelIndex + 1}; fim da run");
+        StartDeathSlowMotion();
         EventBus<RunEnded>.Raise(new RunEnded(flow.Summary));
+    }
+
+    // ───────────────────────────── Câmera lenta da morte ─────────────────────────────
+
+    // Até a RunEndView aparecer (atraso em tempo real), o jogo desacelera em vez de parar de uma vez.
+    private void StartDeathSlowMotion()
+    {
+        StopDeathSlowMotion();
+        if (deathSlowScale >= 1f || deathSlowSeconds <= 0f) return;
+        deathSlowMotion = StartCoroutine(DeathSlowMotion());
+    }
+
+    private System.Collections.IEnumerator DeathSlowMotion()
+    {
+        float elapsed = 0f;
+        deathSlowApplied = Time.timeScale;
+        while (elapsed < deathSlowSeconds)
+        {
+            // Alguém mudou o timeScale no meio (pausa, troca de fase): a câmera lenta desiste sem brigar.
+            if (!Mathf.Approximately(Time.timeScale, deathSlowApplied))
+            {
+                deathSlowMotion = null;
+                yield break;
+            }
+
+            float k = deathSlowEaseSeconds > 0f ? Mathf.Clamp01(elapsed / deathSlowEaseSeconds) : 1f;
+            deathSlowApplied = Mathf.Lerp(1f, deathSlowScale, 1f - (1f - k) * (1f - k));
+            Time.timeScale = deathSlowApplied;
+
+            yield return null;
+            elapsed += Time.unscaledDeltaTime;
+        }
+
+        if (Mathf.Approximately(Time.timeScale, deathSlowApplied)) Time.timeScale = 1f;
+        deathSlowMotion = null;
+    }
+
+    // Para a câmera lenta e devolve o tempo normal (só se o timeScale ainda for o dela).
+    private void StopDeathSlowMotion()
+    {
+        if (deathSlowMotion == null) return;
+
+        StopCoroutine(deathSlowMotion);
+        deathSlowMotion = null;
+        if (Mathf.Approximately(Time.timeScale, deathSlowApplied)) Time.timeScale = 1f;
     }
 
     // ───────────────────────────── Decisões do jogador ─────────────────────────────
@@ -361,6 +421,7 @@ public class RunManager : MonoBehaviour
     private void LoadMenu()
     {
         // Como nas fases, o timeScale só volta a 1 com o menu carregado (a vitória fica pausada até lá).
+        StopDeathSlowMotion();
         menuLoadRequested = true;
         if (!sceneLoader.Load(menuSceneName, OnMenuSceneLoaded))
         {
@@ -397,6 +458,7 @@ public class RunManager : MonoBehaviour
     /// <summary>Descarta a run atual (RunFlow volta a Menu) e emite RunAbandoned para as views se esconderem.</summary>
     private void AbandonRun()
     {
+        StopDeathSlowMotion();
         flow = new RunFlow(new UpgradeOfferGenerator());
         lastElapsedSeconds = 0f;
         Time.timeScale = 1f;

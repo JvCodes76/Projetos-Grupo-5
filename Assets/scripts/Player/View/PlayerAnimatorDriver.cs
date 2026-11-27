@@ -52,6 +52,10 @@ public sealed class PlayerAnimatorDriver : MonoBehaviour
         int sinceAirJump = (int)System.Math.Min(tick - lastAirJumpTick, int.MaxValue);
 
         AnimState state = AnimStateSelector.Select(snap, sinceLanded, sinceAirJump);
+
+        // Morte: enquanto o corpo segue o embalo (câmera lenta), a animação de antes continua; depois congela.
+        bool drifting = state == AnimState.Dead && controller.IsDeathDrifting && lastState >= 0;
+        if (drifting) state = (AnimState)lastState;
         CurrentState = state;
         if ((int)state != lastState)
         {
@@ -59,8 +63,12 @@ public sealed class PlayerAnimatorDriver : MonoBehaviour
             lastState = (int)state;
         }
 
-        animator.SetFloat(SpeedHash, Mathf.Abs(snap.Velocity.x));
-        animator.SetFloat(RunSpeedMulHash, AnimStateSelector.RunSpeedMultiplier(snap.Velocity.x, snap.MaxSpeed));
+        // No embalo da morte o motor já zerou a velocidade: o ritmo da corrida fica o do último frame vivo.
+        if (!drifting)
+        {
+            animator.SetFloat(SpeedHash, Mathf.Abs(snap.Velocity.x));
+            animator.SetFloat(RunSpeedMulHash, AnimStateSelector.RunSpeedMultiplier(snap.Velocity.x, snap.MaxSpeed));
+        }
 
         // Morte: congela o frame atual (placeholder até existir arte de morte).
         animator.speed = state == AnimState.Dead ? 0f : 1f;

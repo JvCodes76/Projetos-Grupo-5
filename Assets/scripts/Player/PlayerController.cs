@@ -32,6 +32,12 @@ public sealed class PlayerController : MonoBehaviour, ITickable, IPlayerSimulati
     [Tooltip("Publica em eventos C# locais (LocalMovementEvents) em vez do EventBus.")]
     [SerializeField] private bool useLocalEvents;
 
+    [Header("Morte")]
+    [Tooltip("Depois da morte o corpo (só o visual) segue o embalo de antes, com gravidade e colisão, por este tempo de jogo (s). 0 = congela no lugar.")]
+    [Min(0f)] [SerializeField] private float deathDriftSeconds = 0.6f;
+    [Tooltip("Freio horizontal do embalo da morte (1/s).")]
+    [Min(0f)] [SerializeField] private float deathDriftDamping = 4f;
+
     private PlayerMotor motor;
     private Physics2DCollisionWorld world;
     private InputSampler sampler;
@@ -43,6 +49,12 @@ public sealed class PlayerController : MonoBehaviour, ITickable, IPlayerSimulati
     private Rigidbody2D body;
     private Vector2 lastWrittenPosition;
     private bool reportedThisLevel;
+
+    // Embalo visual da morte (o motor já parou; só o VisualRoot e a RenderPosition andam).
+    private Vector2 lastAliveVelocity;
+    private Vector2 deathDriftVelocity;
+    private Vector2 deathDriftOffset;
+    private float deathDriftTimeLeft;
 
     public MovementProfile Profile => profile;
 
@@ -62,6 +74,9 @@ public sealed class PlayerController : MonoBehaviour, ITickable, IPlayerSimulati
     public int TickOrder => 0;
 
     public bool IsDead => motor != null && motor.IsDead;
+
+    /// <summary>Morto, mas o corpo (visual) ainda segue o embalo de antes da morte.</summary>
+    public bool IsDeathDrifting => IsDead && deathDriftTimeLeft > 0f;
 
     public bool IsGrappling => motor != null && motor.State.GrapplePhase != GrapplePhase.None;
 
@@ -170,7 +185,16 @@ public sealed class PlayerController : MonoBehaviour, ITickable, IPlayerSimulati
         if (motor.FreezeRequestTicks > 0) SimulationRunner.RequestFreeze(motor.FreezeRequestTicks);
 
         MovementEventPublisher.Publish(motor.Events, events);
-        if (motor.Events.Has(MovementEventFlags.Died)) ReportMovementStats();
+        if (motor.Events.Has(MovementEventFlags.Died))
+        {
+            ReportMovementStats();
+            BeginDeathDrift();
+        }
+        else if (s.State != MotorStateId.Dead)
+        {
+            // A morte zera a velocidade no próprio tick: o embalo usa a do último tick vivo.
+            lastAliveVelocity = s.Velocity;
+        }
 
         if (s.State == MotorStateId.Normal || s.State == MotorStateId.Dash || s.State == MotorStateId.Grapple)
         {
@@ -189,8 +213,64 @@ public sealed class PlayerController : MonoBehaviour, ITickable, IPlayerSimulati
     {
         ref readonly MotorState s = ref motor.State;
         Vector2 render = Vector2.LerpUnclamped(s.PrevPosition, s.Position, SimulationRunner.Alpha);
+        if (s.State == MotorStateId.Dead)
+        {
+            StepDeathDrift(Time.deltaTime);
+            render += deathDriftOffset;
+        }
+
         RenderPosition = render;
         if (visualRoot != null) visualRoot.localPosition = render - s.Position;
+    }
+
+    // ───────────────────────────── Embalo da morte (só visual) ─────────────────────────────
+
+    private void BeginDeathDrift()
+    {
+        deathDriftOffset = Vector2.zero;
+        deathDriftVelocity = lastAliveVelocity;
+        deathDriftTimeLeft = deathDriftSeconds;
+    }
+
+    private void ResetDeathDrift()
+    {
+        deathDriftOffset = Vector2.zero;
+        deathDriftVelocity = Vector2.zero;
+        deathDriftTimeLeft = 0f;
+        lastAliveVelocity = Vector2.zero;
+    }
+
+    // Tempo escalado: com a câmera lenta da morte (RunManager) o corpo cai devagar. Colide com os sólidos por eixo,
+    // como o motor, para não atravessar chão nem parede; termina sozinho para não cair para sempre num poço.
+    private void StepDeathDrift(float dt)
+    {
+        if (deathDriftTimeLeft <= 0f || dt <= 0f) return;
+
+        dt = Mathf.Min(dt, deathDriftTimeLeft);
+        deathDriftTimeLeft -= dt;
+
+        deathDriftVelocity.x *= Mathf.Exp(-deathDriftDamping * dt);
+        deathDriftVelocity.y = Mathf.Max(deathDriftVelocity.y - profile.Gravity * dt, -profile.MaxFall);
+
+        Vector2 size = profile.BodySize * 0.95f;
+        Vector2 center = motor.BodyCenter + deathDriftOffset;
+        deathDriftOffset.x += DriftAxis(center, size, new Vector2(Mathf.Sign(deathDriftVelocity.x), 0f), Mathf.Abs(deathDriftVelocity.x * dt), ref deathDriftVelocity.x);
+        center = motor.BodyCenter + deathDriftOffset;
+        deathDriftOffset.y += DriftAxis(center, size, new Vector2(0f, Mathf.Sign(deathDriftVelocity.y)), Mathf.Abs(deathDriftVelocity.y * dt), ref deathDriftVelocity.y);
+    }
+
+    private float DriftAxis(Vector2 center, Vector2 size, Vector2 dir, float distance, ref float velocity)
+    {
+        if (distance <= 0f) return 0f;
+
+        float sign = dir.x != 0f ? dir.x : dir.y;
+        if (world.CastBox(center, size, dir, distance, QueryLayer.Solids, out BoxHit hit))
+        {
+            velocity = 0f;
+            return sign * Mathf.Max(0f, hit.Distance - 0.01f);
+        }
+
+        return sign * distance;
     }
 
     // ───────────────────────────── Eventos da run ─────────────────────────────
@@ -252,6 +332,7 @@ public sealed class PlayerController : MonoBehaviour, ITickable, IPlayerSimulati
         sampler.Rearm(PlayerInputReader.HeldButtons());
         triggerScanner.Clear();
         reportedThisLevel = false;
+        ResetDeathDrift();
     }
 
     private void ReportMovementStats()

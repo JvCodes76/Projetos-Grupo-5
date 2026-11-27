@@ -271,7 +271,10 @@ namespace Roguelike.Tests.PlayMode
         [UnityTest]
         public IEnumerator KillZone_SendsPlayerBackToSafeGround()
         {
-            yield return TeleportAndSettle(FlatStart);
+            // Começa perto da borda direita do poço de 9 u (x 90..99, KillZone no fundo) e cai ANDANDO: um teleporte
+            // para cima do poço viraria o "último chão seguro" e o respawn voltaria para o ar.
+            const float PitRightEdge = 99f;
+            yield return TeleportAndSettle(new Vector2(PitRightEdge + 3f, FlatStart.y));
             bool fellOut = false, respawned = false;
             Action<PlayerFellOut> onFell = _ => fellOut = true;
             Action<PlayerRespawned> onRespawn = _ => respawned = true;
@@ -279,8 +282,7 @@ namespace Roguelike.Tests.PlayMode
             EventBus<PlayerRespawned>.Subscribe(onRespawn);
             try
             {
-                // Poço de 9 u (x 90..99) com KillZone no fundo.
-                probe.Motor.QueueTeleport(new Vector2(94.5f, 2f), false, RespawnReason.ReturnToSpawn);
+                script.Run(_ => fellOut ? default : Move(-1)); // solta a direção ao cair, para parar depois do respawn
                 yield return WaitTicks(120);
             }
             finally
@@ -292,6 +294,8 @@ namespace Roguelike.Tests.PlayMode
             Assert.IsTrue(fellOut, "RNF-08: a KillZone não disparou");
             Assert.IsTrue(respawned, "RF-42: sem respawn depois da queda");
             Assert.Greater(Feet.y, -0.5f, "voltou para o chão seguro");
+            Assert.Greater(Feet.x, PitRightEdge, "voltou para o lado de onde caiu");
+            Assert.IsTrue(probe.Motor.State.Grounded, "voltou apoiado no chão");
         }
 
         [UnityTest]
