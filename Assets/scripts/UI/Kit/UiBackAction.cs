@@ -36,6 +36,7 @@ public sealed class UiBackAction : MonoBehaviour
     private void Update()
     {
         if (Active.Count == 0 || Active[Active.Count - 1] != this) return;
+        if (!UiTransition.IsShown(gameObject)) return; // já saindo: o Cancelar não age duas vezes
         if (handledFrame == Time.frameCount || !CancelPressed()) return;
 
         handledFrame = Time.frameCount;

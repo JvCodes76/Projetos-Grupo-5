@@ -20,14 +20,62 @@ namespace Roguelike.EditorTools
     ///
     /// O resultado vai para Temp/TestResults.json (a Unity apaga a pasta Temp ao fechar o Editor).
     /// A execução é síncrona: testes que levam vários frames ([UnityTest], [UnitySetUp]) são ignorados.
+    ///
+    /// PlayMode: menu "Tools/Roguelike/Rodar testes PlayMode" ou TestRunnerBridge.RunPlayModeTests("NomeDaClasse").
+    /// É assíncrono (o Editor entra em Play Mode e recarrega o domínio); o resultado vai para
+    /// Temp/PlayModeTestResults.json, com status "running" até terminar.
     /// </summary>
     public static class TestRunnerBridge
     {
         private const string MenuPath = "Tools/Roguelike/Rodar testes EditMode";
+        private const string PlayModeMenuPath = "Tools/Roguelike/Rodar testes PlayMode";
+        internal const string PlayModeArmedKey = "Roguelike.TestRunnerBridge.PlayModeArmed";
         private static readonly string[] TestAssemblies = { "Roguelike.Tests.EditMode" };
+        private static readonly string[] PlayModeAssemblies = { "Roguelike.Tests.PlayMode" };
 
         public static string DefaultResultsPath =>
             Path.Combine(Directory.GetParent(Application.dataPath).FullName, "Temp", "TestResults.json");
+
+        public static string PlayModeResultsPath =>
+            Path.Combine(Directory.GetParent(Application.dataPath).FullName, "Temp", "PlayModeTestResults.json");
+
+        [MenuItem(PlayModeMenuPath)]
+        public static void RunPlayModeTestsMenu()
+        {
+            RunPlayModeTests(null);
+        }
+
+        /// <summary>
+        /// Dispara os testes PlayMode (todos, ou só os do grupo <paramref name="group"/>, ex.: "SettingsMenuTests").
+        /// Retorna false se não deu para iniciar. O relatório é gravado por <see cref="PlayModeReportWriter"/>, que
+        /// se registra de novo depois do recarregamento de domínio da entrada em Play Mode.
+        /// </summary>
+        public static bool RunPlayModeTests(string group)
+        {
+            var report = new TestRunReport { status = "running", startedAt = DateTime.Now.ToString("o") };
+            if (EditorApplication.isCompiling || EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                report.status = "error";
+                report.error = "Editor compilando ou em Play Mode; tente de novo depois.";
+                WriteReport(PlayModeResultsPath, report);
+                Debug.LogError("[TestRunnerBridge] - " + report.error);
+                return false;
+            }
+
+            WriteReport(PlayModeResultsPath, report);
+            SessionState.SetBool(PlayModeArmedKey, true);
+            PlayModeReportWriter.Register(); // vale se o Play Mode entrar sem recarregar o domínio
+
+            var filter = new Filter { testMode = TestMode.PlayMode, assemblyNames = PlayModeAssemblies };
+            if (!string.IsNullOrEmpty(group)) filter.groupNames = new[] { group };
+            ScriptableObject.CreateInstance<TestRunnerApi>().Execute(new ExecutionSettings(filter));
+            return true;
+        }
+
+        internal static void WritePlayModeReport(TestRunReport report)
+        {
+            WriteReport(PlayModeResultsPath, report);
+        }
 
         [MenuItem(MenuPath)]
         public static void RunEditModeTests()
@@ -107,7 +155,7 @@ namespace Roguelike.EditorTools
             return null;
         }
 
-        private sealed class ResultCollector : ICallbacks
+        internal sealed class ResultCollector : ICallbacks
         {
             private readonly TestRunReport report;
             public Action Finished;
@@ -166,6 +214,41 @@ namespace Roguelike.EditorTools
 
                 Finished?.Invoke();
             }
+        }
+    }
+
+    /// <summary>
+    /// Grava o relatório dos testes PlayMode disparados pelo <see cref="TestRunnerBridge"/>. A entrada em Play Mode
+    /// recarrega o domínio e apaga os callbacks registrados antes; por isso este registro é refeito a cada carga
+    /// (InitializeOnLoad) enquanto houver uma execução "armada" na sessão do Editor.
+    /// </summary>
+    [InitializeOnLoad]
+    internal static class PlayModeReportWriter
+    {
+        private static bool registered;
+
+        static PlayModeReportWriter()
+        {
+            if (SessionState.GetBool(TestRunnerBridge.PlayModeArmedKey, false)) Register();
+        }
+
+        internal static void Register()
+        {
+            if (registered) return;
+            registered = true;
+
+            var api = ScriptableObject.CreateInstance<TestRunnerApi>();
+            var report = new TestRunReport { status = "running", startedAt = DateTime.Now.ToString("o") };
+            var collector = new TestRunnerBridge.ResultCollector(report);
+            collector.Finished = () =>
+            {
+                api.UnregisterCallbacks(collector);
+                SessionState.SetBool(TestRunnerBridge.PlayModeArmedKey, false);
+                registered = false;
+                TestRunnerBridge.WritePlayModeReport(report);
+                Debug.Log($"[TestRunnerBridge] - PlayMode: {report.passed}/{report.total} testes passaram ({report.failed} falhas) -> {TestRunnerBridge.PlayModeResultsPath}");
+            };
+            api.RegisterCallbacks(collector);
         }
     }
 

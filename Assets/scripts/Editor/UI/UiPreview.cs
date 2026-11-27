@@ -50,12 +50,13 @@ public static class UiPreview
 
     public static void CaptureAll()
     {
-        CapturePrefab(RunPath, "RunUI", "RunHud/Panel", "hud");
-        CapturePrefab(RunPath, "RunUI", "RunHud/Panel", "hud-alerta", HudWarning);
-        CapturePrefab(RunPath, "RunUI", "LevelResult/Panel", "resultado");
-        CapturePrefab(RunPath, "RunUI", "UpgradeSelection/Panel", "upgrades", WorstCaseCards);
-        CapturePrefab(RunPath, "RunUI", "RunEnd/Panel", "fim");
-        CapturePrefab(MinimapPath, null, null, "minimapa", DarkMap);
+        // As telas da run ficam sobre a arte do jogo (no lugar da fase), para conferir o véu translúcido.
+        CapturePrefab(RunPath, "RunUI", "RunHud/Panel", "hud", GameStandIn);
+        CapturePrefab(RunPath, "RunUI", "RunHud/Panel", "hud-alerta", c => { GameStandIn(c); HudWarning(c); });
+        CapturePrefab(RunPath, "RunUI", "LevelResult/Panel", "resultado", GameStandIn);
+        CapturePrefab(RunPath, "RunUI", "UpgradeSelection/Panel", "upgrades", c => { GameStandIn(c); WorstCaseCards(c); });
+        CapturePrefab(RunPath, "RunUI", "RunEnd/Panel", "fim", GameStandIn);
+        CapturePrefab(MinimapPath, null, null, "minimapa", c => { GameStandIn(c); DarkMap(c); });
         CaptureScene("Assets/Scenes/MainMenu.unity", "Canvas", null, "menu");
         CaptureScene(SettingsPath, "Canvas", null, "config");
         CaptureScene(SettingsPath, "Canvas", "RebindingPanel", "config-controles", BuildPanels);
@@ -63,6 +64,24 @@ public static class UiPreview
     }
 
     // ───────────────────────────── Estados de prévia ─────────────────────────────
+
+    // Fora do Play Mode não há fase atrás da RunUI: a arte do menu (mesma cidade em pixel art) faz as vezes dela.
+    private static void GameStandIn(GameObject canvas)
+    {
+        var art = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Menu/CyberDelivery_MenuScreen.png");
+        if (art == null) return;
+
+        var node = new GameObject("PreviewGameStandIn", typeof(RectTransform)) { layer = canvas.layer };
+        var rt = (RectTransform)node.transform;
+        rt.SetParent(canvas.transform, false);
+        rt.SetAsFirstSibling();
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = rt.offsetMax = Vector2.zero;
+        var image = node.AddComponent<RawImage>();
+        image.texture = art;
+        image.raycastTarget = false;
+    }
 
     // HUD com o alerta de tempo ligado (o que a RunHudView faz a 5 s do fim).
     private static void HudWarning(GameObject canvas)

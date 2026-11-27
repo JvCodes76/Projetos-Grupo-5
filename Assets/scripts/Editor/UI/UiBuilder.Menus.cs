@@ -70,6 +70,9 @@ public static partial class UiBuilder
             UnityEventTools.AddPersistentListener(exit.onClick, menu.QuitGame);
 
             PromptBar(root, PromptConfirm);
+
+            // O menu toca a saída antes de cada ação (nova run, configurações, sair).
+            SetRef(menu, "transition", Transition(root.gameObject));
             SelectFirst(scene, play.gameObject);
         });
     }
@@ -139,11 +142,13 @@ public static partial class UiBuilder
             back.transform.SetParent(screen, false);
             SkinTypeItem((RectTransform)back.transform, "VOLTAR", Cascade(4, origin), Stagger(4), size);
 
+            UiTransition screenTransition = Transition(screen.gameObject);
             var controller = Object.FindFirstObjectByType<SettingsBack>(FindObjectsInactive.Include);
             if (controller != null)
             {
                 if (back.onClick.GetPersistentEventCount() == 0) UnityEventTools.AddPersistentListener(back.onClick, controller.Back);
                 BackAction(screen.gameObject, controller.Back);
+                SetRef(controller, "transition", screenTransition); // a tela sai antes de voltar ao menu
             }
             else
             {
@@ -155,8 +160,9 @@ public static partial class UiBuilder
             // Janelas em escala (as linhas do MenuUi são pequenas) e subidas para não encostar na legenda de comandos.
             GameObject rebindPanel = OptionsPanel<RebindingPanel>(canvas, "RebindingPanel", new Vector2(720f, 660f), 1.38f, controls);
             GameObject feedbackPanel = OptionsPanel<FeedbackOptionsPanel>(canvas, "FeedbackOptionsPanel", new Vector2(560f, 500f), 1.75f, accessibility);
-            UnityEventTools.AddBoolPersistentListener(controls.onClick, new UnityAction<bool>(rebindPanel.SetActive), true);
-            UnityEventTools.AddBoolPersistentListener(accessibility.onClick, new UnityAction<bool>(feedbackPanel.SetActive), true);
+            // Abrir pelo UiTransition (e não SetActive): reabrir no meio de uma saída cancela a saída.
+            UnityEventTools.AddPersistentListener(controls.onClick, rebindPanel.GetComponent<UiTransition>().Show);
+            UnityEventTools.AddPersistentListener(accessibility.onClick, feedbackPanel.GetComponent<UiTransition>().Show);
 
             SelectFirst(scene, volume.gameObject);
         });
@@ -359,6 +365,7 @@ public static partial class UiBuilder
         BackAction(root.gameObject, close);
         PromptBar(root, PromptConfirm, PromptBack);
 
+        Transition(root.gameObject); // Close() do painel toca a saída antes de desligar
         root.gameObject.SetActive(false);
         return root.gameObject;
     }

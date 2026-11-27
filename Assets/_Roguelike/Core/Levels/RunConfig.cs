@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Roguelike.Run;
 using Roguelike.Stats;
@@ -45,6 +46,25 @@ namespace Roguelike.Levels
         public GradeThresholds GradeThresholds => gradeThresholds;
         public bool UseFixedSeed => useFixedSeed;
         public int FixedSeed => fixedSeed;
+
+        /// <summary>
+        /// [DEBUG] Cópia em memória desta config começando na fase <paramref name="startIndex"/> (mod menu).
+        /// A run de teste começa nessa fase com o kit base e segue o fluxo normal até a última.
+        /// Índice fora de [0, Levels.Count) ⇒ ArgumentOutOfRangeException. Quem chama destrói a cópia.
+        /// </summary>
+        public RunConfig CreateDebugCopyStartingAt(int startIndex)
+        {
+            if (startIndex < 0 || startIndex >= levels.Count)
+            {
+                throw new ArgumentOutOfRangeException(nameof(startIndex), startIndex, "Fase fora da lista da run.");
+            }
+
+            RunConfig copy = Instantiate(this);
+            copy.name = $"{name} (debug a partir da fase {startIndex + 1})";
+            copy.hideFlags = HideFlags.DontSave;
+            copy.levels = levels.GetRange(startIndex, levels.Count - startIndex);
+            return copy;
+        }
 
         /// <summary>Preenche os campos em código (testes EditMode). Não usar em runtime.</summary>
         internal void Configure(

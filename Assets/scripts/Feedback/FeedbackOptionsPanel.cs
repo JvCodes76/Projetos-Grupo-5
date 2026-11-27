@@ -46,7 +46,7 @@ public sealed class FeedbackOptionsPanel : MonoBehaviour
     /// <summary>Fecha o painel e devolve a seleção ao botão que o abriu.</summary>
     public void Close()
     {
-        gameObject.SetActive(false);
+        UiTransition.SetVisible(gameObject, false); // saída animada; desliga no fim
         if (EventSystem.current != null && opener != null) EventSystem.current.SetSelectedGameObject(opener.gameObject);
     }
 

@@ -93,6 +93,7 @@ namespace Roguelike.Movement
             s.Velocity = new Vector2(p.WallJumpHSpeed * jumpDir, st.JumpSpeed);
             s.VarJumpSpeed = st.JumpSpeed;
             s.VarJumpTicks = st.VarJumpTicks;
+            if (s.GravityFlipTicksLeft > 0) FlipJumpVertical();
             s.JumpStartTick = currentTick;
             RefillAirJumps(); // RF-19
             if (st.Has(AbilityFlags.DashRefillOnWallJump)) RefillDash(); // "Recarga na Parede" (Q12)

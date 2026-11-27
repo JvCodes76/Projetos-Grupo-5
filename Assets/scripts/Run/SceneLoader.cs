@@ -1,11 +1,10 @@
 using System;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Carregamento de cenas da run (tarefa 3.1). Comando direto do RunManager (mesmo domínio, sem bus).
 /// Fica no mesmo GameObject raiz do RunManager, que já é DDOL: não é singleton nem chama DontDestroyOnLoad.
-/// Um carregamento por vez, sempre no modo Single e assíncrono.
+/// Um carregamento por vez, sempre no modo Single e assíncrono, atrás da tela de carregamento (<see cref="LoadingScreen"/>).
 /// </summary>
 public class SceneLoader : MonoBehaviour
 {
@@ -20,33 +19,14 @@ public class SceneLoader : MonoBehaviour
     /// </summary>
     public bool Load(string sceneName, Action onLoaded)
     {
-        if (string.IsNullOrEmpty(sceneName))
-        {
-            Debug.LogError("[SceneLoader] - Nome de cena vazio; nada foi carregado");
-            return false;
-        }
-
-        if (!Application.CanStreamedLevelBeLoaded(sceneName))
-        {
-            Debug.LogError($"[SceneLoader] - A cena '{sceneName}' não está no Build Settings; nada foi carregado");
-            return false;
-        }
-
         if (IsLoading)
         {
             Debug.LogWarning($"[SceneLoader] - Já há um carregamento em andamento; pedido de '{sceneName}' ignorado");
             return false;
         }
 
-        AsyncOperation operation = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
-        if (operation == null)
-        {
-            Debug.LogError($"[SceneLoader] - A Unity recusou o carregamento de '{sceneName}'");
-            return false;
-        }
-
         IsLoading = true;
-        operation.completed += _ =>
+        bool started = LoadingScreen.Load(sceneName, () =>
         {
             IsLoading = false;
 
@@ -54,8 +34,9 @@ public class SceneLoader : MonoBehaviour
             if (this == null) return;
 
             onLoaded?.Invoke();
-        };
+        });
 
-        return true;
+        if (!started) IsLoading = false;
+        return started;
     }
 }

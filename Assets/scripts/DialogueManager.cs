@@ -2,7 +2,6 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using TMPro; 
-using UnityEngine.SceneManagement; 
 using UnityEngine.UI;
 
 public class DialogueManager : MonoBehaviour
@@ -105,6 +104,6 @@ public class DialogueManager : MonoBehaviour
     void EndDialogue()
     {
         Debug.Log("Diálogo Terminado. Carregando Fase.");
-        SceneManager.LoadScene(nextSceneName);
+        LoadingScreen.Load(nextSceneName);
     }
 }

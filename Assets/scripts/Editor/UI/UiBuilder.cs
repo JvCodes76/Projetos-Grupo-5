@@ -65,6 +65,14 @@ public static partial class UiBuilder
         AssetDatabase.SaveAssets();
     }
 
+    [MenuItem("Tools/UI/Reconstruir só a tela de carregamento")]
+    private static void RebuildLoadingMenu()
+    {
+        Theme = EnsureTheme();
+        RebuildLoadingScreen();
+        AssetDatabase.SaveAssets();
+    }
+
     [MenuItem("Tools/UI/Abrir tema")]
     private static void OpenTheme()
     {
@@ -90,8 +98,9 @@ public static partial class UiBuilder
         RebuildMainMenu();
         RebuildSettings();
         RebuildMinimap();
+        RebuildLoadingScreen();
         AssetDatabase.SaveAssets();
-        Debug.Log("[UI] - UI reconstruída a partir do tema (run, menu principal, configurações e minimapa)");
+        Debug.Log("[UI] - UI reconstruída a partir do tema (run, menu principal, configurações, minimapa e carregamento)");
     }
 
     // ───────────────────────────── Tema e fontes ─────────────────────────────
@@ -112,7 +121,7 @@ public static partial class UiBuilder
         // Asset de uma versão anterior do guideline: assume os tokens novos uma vez (as fontes ficam).
         if (theme.version < UiTheme.CurrentVersion)
         {
-            theme.ResetTokens();
+            theme.Migrate();
             Debug.Log($"[UI] - Tema migrado para a versão {UiTheme.CurrentVersion} do designGuideline.md");
         }
 
@@ -447,9 +456,22 @@ public static partial class UiBuilder
     /// </summary>
     private static void Backdrop(RectTransform panel, Vector2? raysFocus, Vector2 halftoneCorner)
     {
-        if (raysFocus.HasValue) Rays(panel, raysFocus.Value, WithAlpha(Theme.groundLight, 0.7f));
-        Halftone(panel, "Halftone", Theme.groundLight, halftoneCorner, halftoneCorner, Vector2.zero, new Vector2(1040f, 560f),
+        // Texturas leves sobre o véu translúcido: a fase continua aparecendo por trás (§3.1, véu).
+        if (raysFocus.HasValue) Rays(panel, raysFocus.Value, WithAlpha(Theme.groundLight, 0.35f));
+        Halftone(panel, "Halftone", WithAlpha(Theme.groundLight, 0.6f), halftoneCorner, halftoneCorner, Vector2.zero, new Vector2(1040f, 560f),
             halftoneCorner, Vector2.one - halftoneCorner);
+    }
+
+    /// <summary>
+    /// Entrada e saída animadas da tela/painel <paramref name="root"/> (§3.5). Quem mostra e esconde deve usar
+    /// UiTransition.SetVisible / Show / Hide em vez de SetActive.
+    /// </summary>
+    private static UiTransition Transition(GameObject root)
+    {
+        var transition = root.GetComponent<UiTransition>();
+        if (transition == null) transition = root.AddComponent<UiTransition>();
+        transition.Setup(Theme.exitDuration);
+        return transition;
     }
 
     /// <summary>Palavra gigante em contorno (camada 2), a ~10 % de opacidade. Vertical = girada 90° (lida de baixo para cima).</summary>

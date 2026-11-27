@@ -14,7 +14,7 @@ using UnityEngine;
 public sealed class UiTheme : ScriptableObject
 {
     /// <summary>Versão dos valores padrão. O construtor migra assets antigos uma vez (ver UiBuilder.EnsureTheme).</summary>
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 
     [HideInInspector] public int version;
 
@@ -62,8 +62,8 @@ public sealed class UiTheme : ScriptableObject
     [Tooltip("Metas e vitória: a única coisa \"dourada\" da tela. Texto em cima: ink.")]
     public Color highlight = new Color32(0xFF, 0xE6, 0x00, 0xFF);
 
-    [Tooltip("Véu atrás das telas que cobrem o jogo.")]
-    public Color dim = new Color32(0x1E, 0x0E, 0x4A, 0xEB);
+    [Tooltip("Véu atrás das telas que cobrem o jogo: translúcido, a fase continua aparecendo por trás.")]
+    public Color dim = new Color32(0x1E, 0x0E, 0x4A, 0xB8);
 
     [Header("Tipografia (px na referência 1920×1080)")]
     [Tooltip("Dado-herói: tempo no resultado, título de fim de run.")]
@@ -117,6 +117,27 @@ public sealed class UiTheme : ScriptableObject
     [Tooltip("Atraso entre elementos vizinhos de uma cascata (s).")]
     [Range(0f, 0.15f)] public float stagger = 0.07f;
 
+    [Tooltip("Duração da saída de uma tela (s). Mais curta que a entrada: quem sai não segura o jogador.")]
+    [Range(0.05f, 0.4f)] public float exitDuration = 0.18f;
+
+    /// <summary>
+    /// Leva um asset de versão anterior para a atual: da 1 restaura tudo; da 2 só troca o véu (que ficou translúcido),
+    /// preservando o resto do que tiver sido ajustado no asset.
+    /// </summary>
+    public void Migrate()
+    {
+        if (version < 2)
+        {
+            ResetTokens();
+            return;
+        }
+
+        var defaults = CreateInstance<UiTheme>();
+        if (version < 3) dim = defaults.dim;
+        DestroyImmediate(defaults);
+        version = CurrentVersion;
+    }
+
     /// <summary>Restaura os valores padrão desta versão do guideline (usado na migração de assets antigos).</summary>
     public void ResetTokens()
     {
@@ -145,6 +166,7 @@ public sealed class UiTheme : ScriptableObject
         cascadeStep = defaults.cascadeStep;
         enterDuration = defaults.enterDuration;
         stagger = defaults.stagger;
+        exitDuration = defaults.exitDuration;
         version = CurrentVersion;
         DestroyImmediate(defaults);
     }

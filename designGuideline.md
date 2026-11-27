@@ -63,7 +63,7 @@ cor, fonte ou tamanho de fonte literal**.
 | `accent` | `#FF2E88` | Seleção, sombra dura de destaque, alerta | `ink` (ver exceção) |
 | `accentAlt` | `#19E3FF` | Informação, progresso, valores "ligado" | `ink` |
 | `highlight` | `#FFE600` | Metas, vitória, a única coisa "dourada" da tela | `ink` |
-| `dim` | `ground` a 92 % | Véu atrás das telas que cobrem o jogo | — |
+| `dim` | `ground` a 72 % | Véu atrás das telas que cobrem o jogo. **Translúcido**: a fase continua aparecendo por trás | — |
 
 Regras de cor:
 
@@ -77,6 +77,9 @@ Regras de cor:
 - Contrastes de referência (WCAG): `paper`/`ink` 17:1 · `paper`/`ground` 15,5:1 · `ink`/`accentAlt` 12,5:1 ·
   `ink`/`highlight` 15:1 · `ink`/`accent` 5,6:1 · `accent`/`ground` 4,9:1.
 - Sem degradê. O único "degradê" permitido é a rampa de tamanho da retícula.
+- **O véu não esconde a fase.** Telas que cobrem o jogo usam o `dim` translúcido; raios a 35 % e retícula a 60 % por
+  cima dele. Quem precisa de calma para texto pequeno ganha uma placa própria (`ground` a 85 %), não um véu opaco.
+  Contraste vem da placa atrás do texto, nunca de apagar o jogo inteiro.
 - Cores de raridade vêm dos assets de raridade (`RarityDefinition.Color`) e só aparecem nas cartas.
 
 ### 3.2 Tipografia
@@ -138,9 +141,18 @@ Regras de texto:
 |---|---|---|
 | `enterDuration` | 0,28 s | Entrada de cada elemento (`UiEnter`), com *overshoot* 1,4 |
 | `stagger` | 0,07 s | Atraso entre elementos vizinhos de uma cascata |
+| `exitDuration` | 0,18 s | Saída da tela inteira (`UiTransition`): todos os elementos juntos, acelerando |
+| Fade de abertura | 0,12 s | O conjunto (véu e texturas inclusos) aparece do transparente |
 | Seleção | ≈ 0,15 s | `UiSlantButton` (*sharpness* 16) |
 | Deriva | ≤ 12 px, ≤ 0,15 Hz | `UiDrift`, só em decoração |
 
+- **Toda tela tem entrada e saída.** O objeto que liga e desliga a tela tem `UiTransition`, e quem mostra ou
+  esconde usa `UiTransition.SetVisible(painel, bool)` (ou `Show`/`Hide`), **nunca `SetActive`**. Mostrar liga e
+  toca as entradas; esconder toca as saídas, trava a interação e só desliga no fim.
+- A **saída** é mais curta que a entrada, sem cascata e sem *overshoot*: cada elemento acelera de volta para o lado
+  de onde veio (só parte do caminho) enquanto some. Durante a saída a tela não aceita clique nem Cancelar.
+- **Troca de cena espera a saída**: menu e configurações só carregam a próxima cena no fim da saída
+  (`UiTransition.Hide(próximoPasso)`). Se o próximo passo falhar (a run não começou), a tela volta com `Show`.
 - A tela inteira termina de entrar em **≤ 0,7 s**. Ninguém espera animação para poder apertar um botão.
 - Elementos entram **do lado em que estão ancorados** (o que está à esquerda vem da esquerda).
 - **Tempo real** sempre (`Time.unscaledDeltaTime`): telas de resultado aparecem com o jogo pausado.
@@ -162,7 +174,8 @@ Regras de texto:
 | `UiBurst` | Estrela de quadrinho (`Star`) ou raios (`Rays`) | Carimbo da nota; raios atrás do ponto focal |
 | `UiTape` | Fita de isolamento: faixa com listras diagonais e vãos para texto | No máximo uma por tela, só em telas de desfecho |
 | `UiSlantButton` | "Pele" de seleção de qualquer `Selectable` | Todo botão, slider, toggle e carta |
-| `UiEnter` | Entrada única ao ativar | Toda tela que aparece |
+| `UiEnter` | Entrada de um elemento ao ativar; `PlayExit` faz a volta (chamado pela `UiTransition`) | Todo elemento de primeiro nível de uma tela |
+| `UiTransition` | Entrada e saída da tela inteira; `SetVisible`/`IsShown` para as views | O objeto que a view liga e desliga (Panel, raiz do menu, painel de opções, moldura do minimapa) |
 | `UiDrift` | Balanço contínuo e discreto | Só decoração de fundo de menu |
 | `UiPromptBar` | Legenda de comandos que troca teclado ↔ gamepad pelo último dispositivo usado | Toda tela com interação |
 | `UiBackAction` | Cancelar (Esc / B) chama uma ação; só o painel mais recente responde | Toda tela/painel que pode voltar |
@@ -173,7 +186,8 @@ Peças do construtor (`UiBuilder.cs`), que combinam as de cima — **use estas e
 
 | Peça | Resultado |
 |---|---|
-| `ResetPanel(view, dimmed)` | Esvazia o `Panel` da view e põe o véu `dim` (camada 1) |
+| `ResetPanel(view, dimmed)` | Esvazia o `Panel` da view, põe o véu `dim` (camada 1) e a `UiTransition` |
+| `Transition(root)` | `UiTransition` com a duração de saída do tema, para telas que não passam pelo `ResetPanel` |
 | `Backdrop(panel, raysFocus, halftoneCorner)` | Retícula a partir de um canto + (opcional) raios saindo de um ponto. Camada 2 de uma tela que cobre o jogo |
 | `Halftone(...)` / `Rays(...)` | As duas texturas avulsas, quando o `Backdrop` não serve |
 | `Wedge(parent, width)` | Cunha de `ground` com filete `accent` e retícula na esquerda dos menus |
@@ -253,7 +267,7 @@ Cinco padrões cobrem todas as telas atuais. Tela nova começa escolhendo um del
 
 ### 6.4 Desfecho (Fim de run)
 
-- Véu `dim` mais opaco, raios, **fita** cruzando atrás da manchete.
+- Véu `dim`, raios, **fita** cruzando atrás da manchete; o corpo (texto pequeno) sobre uma placa `ground` a 85 %.
 - Faixa `ink` com o título no tom do desfecho (vitória `highlight`, derrota `accent`) e o motivo numa placa `paper`.
 - Corpo em duas colunas: resumo e fases à esquerda; upgrades à direita.
 
@@ -324,9 +338,11 @@ Cinco padrões cobrem todas as telas atuais. Tela nova começa escolhendo um del
 ## 10. Como criar uma tela nova
 
 1. **Escolha o padrão** da §6 e desenhe a pilha de camadas (§5) num rascunho.
-2. **A view (lógica)** fica em `Assets/scripts/UI/...`: só ouve e emite eventos do Event Bus, liga/desliga o filho
-   `Panel` e expõe campos `[SerializeField]` para os textos e gráficos que muda. A view **não** cria visual e não
-   guarda cor do tema "na mão" (cores que ela troca são campos preenchidos pelo construtor).
+2. **A view (lógica)** fica em `Assets/scripts/UI/...`: só ouve e emite eventos do Event Bus, mostra e esconde o
+   filho `Panel` com `UiTransition.SetVisible(panel, bool)` (no `Awake`, o `SetActive(false)` inicial pode ser
+   direto) e expõe campos `[SerializeField]` para os textos e gráficos que muda. Para saber se a tela está aberta,
+   `UiTransition.IsShown(panel)` (uma tela saindo não conta). A view **não** cria visual e não guarda cor do tema
+   "na mão" (cores que ela troca são campos preenchidos pelo construtor).
 3. **O visual** é um método `BuildXxx(view)` num `UiBuilder.<Area>.cs`, usando as peças da §4:
 
 ```csharp
@@ -383,6 +399,8 @@ rótulo como primeiro filho; o texto de um botão é o primeiro `TMP_Text` dentr
 - [ ] Esc/B volta (quando a tela permite voltar) e devolve a seleção a quem abriu.
 - [ ] Legenda de comandos presente e correta nos dois dispositivos.
 - [ ] Entrada completa em ≤ 0,7 s; com Reduzir movimento, só *fade*.
+- [ ] A tela abre **e fecha** animada (`UiTransition`); nenhuma tela some com `SetActive(false)`.
+- [ ] O véu deixa a fase visível; texto pequeno tem placa própria.
 - [ ] Prévia capturada e conferida.
 
 ---
@@ -397,3 +415,5 @@ rótulo como primeiro filho; o texto de um botão é o primeiro `TMP_Text` dentr
 - Animação contínua no HUD, parallax em menu, tremor na UI.
 - Texto `paper` sobre `accentAlt` ou `highlight`.
 - Montar ou ajustar tela à mão no Editor: a próxima reconstrução apaga.
+- Ligar ou desligar uma tela com `SetActive` (ela aparece ou some sem animação).
+- Véu opaco sobre a fase.

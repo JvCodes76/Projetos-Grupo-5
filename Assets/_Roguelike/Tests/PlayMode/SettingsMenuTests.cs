@@ -105,9 +105,46 @@ namespace Roguelike.Tests.PlayMode
                 }
 
                 FindButton(panel.transform, "VOLTAR").onClick.Invoke();
-                yield return null;
-                Assert.IsFalse(panel.activeSelf, "VOLTAR fecha o painel");
+                AssertExitStarted(panel, "VOLTAR");
+                yield return WaitInactive(panel, 1f);
+                Assert.IsFalse(panel.activeSelf, "VOLTAR fecha o painel no fim da saída");
             }
+        }
+
+        [UnityTest]
+        public IEnumerator Cancel_ClosesOnlyThePanel_WithExitAnimation()
+        {
+            UseVirtualKeyboard();
+            FindButton(null, "CONTROLES").onClick.Invoke();
+            yield return null;
+            GameObject panel = GameObject.Find("RebindingPanel");
+            Assert.NotNull(panel, "painel aberto");
+            yield return new WaitForSecondsRealtime(0.4f); // entrada terminada
+
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Escape));
+            yield return null;
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            AssertExitStarted(panel, "Esc");
+
+            yield return WaitInactive(panel, 1f);
+            Assert.IsFalse(panel.activeSelf, "Esc fecha o painel no fim da saída");
+
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.AreEqual("SettingsMenu", SceneManager.GetActiveScene().name, "o mesmo Esc não volta também ao menu principal");
+        }
+
+        // Saída animada em curso: o painel continua ligado, mas já não aceita interação (CanvasGroup do UiTransition).
+        private static void AssertExitStarted(GameObject panel, string trigger)
+        {
+            Assert.IsTrue(panel.activeSelf, $"{trigger} toca a saída antes de desligar o painel");
+            var group = panel.GetComponent<CanvasGroup>();
+            Assert.IsTrue(group != null && !group.interactable, $"{trigger}: durante a saída o painel não aceita interação");
+        }
+
+        private static IEnumerator WaitInactive(GameObject go, float timeoutSeconds)
+        {
+            float end = Time.realtimeSinceStartup + timeoutSeconds;
+            while (go.activeSelf && Time.realtimeSinceStartup < end) yield return null;
         }
 
         [UnityTest]

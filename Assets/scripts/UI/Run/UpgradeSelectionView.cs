@@ -70,7 +70,7 @@ public class UpgradeSelectionView : MonoBehaviour
 
     private void Update()
     {
-        if (!enableNumberKeys || locked || panel == null || !panel.activeSelf)
+        if (!enableNumberKeys || locked || !UiTransition.IsShown(panel))
         {
             return;
         }
@@ -177,7 +177,7 @@ public class UpgradeSelectionView : MonoBehaviour
         awaitingConfirmation = false;
 
         // O painel pode ter sido fechado durante o Raise (RunAbandoned por falha ao carregar a fase).
-        if (panel == null || !panel.activeSelf)
+        if (!UiTransition.IsShown(panel))
         {
             return;
         }
@@ -208,7 +208,8 @@ public class UpgradeSelectionView : MonoBehaviour
     {
         if (panel != null)
         {
-            panel.SetActive(active);
+            // Com UiTransition no Panel, a tela entra e sai animada; sem ela, só liga e desliga.
+            UiTransition.SetVisible(panel, active);
         }
     }
 }

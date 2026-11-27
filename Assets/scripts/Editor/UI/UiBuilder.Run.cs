@@ -66,6 +66,8 @@ public static partial class UiBuilder
             veil.raycastTarget = true;
         }
 
+        // A view mostra e esconde pelo UiTransition: entrada em cascata e saída antes de desligar.
+        Transition(panel.gameObject);
         panel.gameObject.SetActive(false);
         SetRef(view, "panel", panel.gameObject);
         return panel;
@@ -366,7 +368,7 @@ public static partial class UiBuilder
 
     private static void BuildRunEnd(RunEndView view)
     {
-        RectTransform panel = ResetPanel(view, true, 1.05f);
+        RectTransform panel = ResetPanel(view, true);
 
         Backdrop(panel, new Vector2(-480f, 260f), TopRight);
 
@@ -377,7 +379,7 @@ public static partial class UiBuilder
         RectTransform tilted = Place(Node("Tilted", panel), TopCenter, TopCenter, new Vector2(0f, -290f), Vector2.zero, Theme.tilt * 1.25f);
 
         // Placa chapada atrás do corpo: os raios ficam só na moldura, nunca atrás do texto pequeno (§2.5).
-        UiSlant bodyPlate = Slab(tilted, "BodyPlate", WithAlpha(Theme.ground, 0.97f), 900f, 0f);
+        UiSlant bodyPlate = Slab(tilted, "BodyPlate", WithAlpha(Theme.ground, 0.85f), 900f, 0f); // translúcida: a fase aparece de leve
         Place(bodyPlate, Center, TopCenter, new Vector2(0f, -190f), new Vector2(2900f, 900f));
         Enter(bodyPlate, new Vector2(0f, -500f), 0.1f);
 
@@ -476,6 +478,13 @@ public static partial class UiBuilder
             if (oldTag != null) Object.DestroyImmediate(oldTag.gameObject);
             TextMeshProUGUI tag = Chip(container, "MapTag", "MAPA", Theme.accentAlt, Theme.ink, 36f, Theme.sizeCaption);
             Place((RectTransform)tag.transform.parent, TopLeft, BottomLeft, new Vector2(-14f, -8f), new Vector2(110f, 36f));
+
+            // Entra pela direita junto com o HUD e sai (animado) quando a fase termina; o Minimap esconde a moldura.
+            Remove<UiEnter>(container.gameObject);
+            Enter(container, new Vector2(560f, 0f), 0.15f);
+            Transition(container.gameObject);
+            var minimap = root.GetComponent<Minimap>();
+            if (minimap != null) SetRef(minimap, "frame", container.gameObject);
 
             PrefabUtility.SaveAsPrefabAsset(root, MinimapPath);
         }

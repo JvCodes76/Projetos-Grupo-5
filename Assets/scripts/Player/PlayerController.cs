@@ -86,7 +86,7 @@ public sealed class PlayerController : MonoBehaviour, ITickable, IPlayerSimulati
         world = new Physics2DCollisionWorld();
         sampler = new InputSampler(profile.StickDeadzone);
         statSource = devKit != null ? devKit.CreateInput(profile) : new KitStatInput(profile);
-        MovementStats stats = MovementStatsResolver.Resolve(profile, statSource);
+        MovementStats stats = ResolveStats();
 
         Vector2 spawn = transform.position;
         motor = new PlayerMotor(profile, world, stats, spawn);
@@ -115,6 +115,7 @@ public sealed class PlayerController : MonoBehaviour, ITickable, IPlayerSimulati
         EventBus<LevelTimeExpired>.Subscribe(HandleLevelTimeExpired);
         EventBus<LevelGoalReached>.Subscribe(HandleLevelGoalReached);
         MovementProfile.Changed += HandleProfileChanged;
+        DevCheats.StatsChanged += HandleCheatsChanged; // [DEBUG]
         GameInput.Enable();
     }
 
@@ -127,6 +128,7 @@ public sealed class PlayerController : MonoBehaviour, ITickable, IPlayerSimulati
         EventBus<LevelTimeExpired>.Unsubscribe(HandleLevelTimeExpired);
         EventBus<LevelGoalReached>.Unsubscribe(HandleLevelGoalReached);
         MovementProfile.Changed -= HandleProfileChanged;
+        DevCheats.StatsChanged -= HandleCheatsChanged; // [DEBUG]
     }
 
     // ───────────────────────────── ITickable ─────────────────────────────
@@ -197,7 +199,7 @@ public sealed class PlayerController : MonoBehaviour, ITickable, IPlayerSimulati
     {
         if (!evt.Stats.IsValid) return;
         statSource = new PlayerStatsMovementInput(evt.Stats);
-        motor.QueueStats(MovementStatsResolver.Resolve(profile, statSource));
+        motor.QueueStats(ResolveStats());
     }
 
     private void HandlePlayerSpawned(PlayerSpawned evt)
@@ -228,7 +230,19 @@ public sealed class PlayerController : MonoBehaviour, ITickable, IPlayerSimulati
     {
         if (changed != profile) return;
         sampler.Deadzone = profile.StickDeadzone;
-        motor.QueueStats(MovementStatsResolver.Resolve(profile, statSource));
+        motor.QueueStats(ResolveStats());
+    }
+
+    // [DEBUG] Habilidades/cargas forçadas pelo ModMenu mudaram: vale no próximo tick.
+    private void HandleCheatsChanged()
+    {
+        motor.QueueStats(ResolveStats());
+    }
+
+    // Stats efetivos: perfil + fonte atual (run ou kit de dev) + cheats do ModMenu por cima (sem cheats, a própria fonte).
+    private MovementStats ResolveStats()
+    {
+        return MovementStatsResolver.Resolve(profile, DevCheats.Wrap(statSource));
     }
 
     private void ResetForLevel()
@@ -257,7 +271,12 @@ public sealed class PlayerController : MonoBehaviour, ITickable, IPlayerSimulati
 
     // ───────────────────────────── Comandos (fachada characterMovement) ─────────────────────────────
 
-    public void Die(DeathCause cause) => motor.QueueDie(cause);
+    public void Die(DeathCause cause)
+    {
+        // [DEBUG] Invencibilidade do ModMenu: inimigos, tiros e perigos não matam (queda continua sendo respawn).
+        if (DevCheats.Invincible) return;
+        motor.QueueDie(cause);
+    }
 
     public void DisableMovement() => motor.QueueDisabled(true);
 
@@ -278,7 +297,7 @@ public sealed class PlayerController : MonoBehaviour, ITickable, IPlayerSimulati
     public void SetStatSource(IMovementStatInput source)
     {
         statSource = source ?? new KitStatInput(profile);
-        motor.QueueStats(MovementStatsResolver.Resolve(profile, statSource));
+        motor.QueueStats(ResolveStats());
     }
 
     public MovementKit DevKit => devKit;

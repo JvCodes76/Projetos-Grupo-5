@@ -1,6 +1,6 @@
+using System;
 using Roguelike.Events;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 public class MainMenu : MonoBehaviour
@@ -8,9 +8,15 @@ public class MainMenu : MonoBehaviour
     [Header("Configuração de Cenas")]
     [SerializeField] private string settingsScene = "SettingsMenu";
 
+    [Tooltip("Opcional. Saída animada do menu antes de cada ação (o construtor de telas liga a do próprio menu).")]
+    [SerializeField] private UiTransition transition;
+
     // Ligado quando a run começa: a fase carrega de forma assíncrona e, até lá, o menu continuaria clicável
     // (Settings carregaria por cima com a run ativa fora da fase).
     private bool runStarting;
+
+    // Ligado durante a saída animada: um segundo clique não dispara outra ação.
+    private bool leaving;
 
     private void OnEnable()
     {
@@ -25,19 +31,28 @@ public class MainMenu : MonoBehaviour
     // --- BOTÃO: NOVA RUN ---
     public void PlayGame()
     {
-        if (runStarting) return;
+        if (runStarting || leaving) return;
 
-        // Quem carrega a fase é o RunManager (ouvinte deste evento): o menu só pede uma run nova.
-        // Se a run começar, o RunStarted chega durante este Raise e trava o menu.
-        Debug.Log("[MainMenu] - Nova run pedida");
-        EventBus<NewRunRequested>.Raise(new NewRunRequested());
+        Leave(() =>
+        {
+            // Quem carrega a fase é o RunManager (ouvinte deste evento): o menu só pede uma run nova.
+            // Se a run começar, o RunStarted chega durante este Raise e trava o menu.
+            Debug.Log("[MainMenu] - Nova run pedida");
+            EventBus<NewRunRequested>.Raise(new NewRunRequested());
+
+            // A run não começou (sem RunManager, pedido recusado): o menu volta em vez de deixar a tela vazia.
+            if (!runStarting) ComeBack();
+        });
     }
 
     public void OpenSettings()
     {
-        if (runStarting) return;
+        if (runStarting || leaving) return;
 
-        SceneManager.LoadScene(settingsScene, LoadSceneMode.Single);
+        Leave(() =>
+        {
+            if (!LoadingScreen.Load(settingsScene)) ComeBack();
+        });
     }
 
     private void HandleRunStarted(RunStarted evt)
@@ -57,10 +72,34 @@ public class MainMenu : MonoBehaviour
 
     public void QuitGame()
     {
+        if (leaving) return;
+
+        Leave(() =>
+        {
 #if UNITY_EDITOR
-        UnityEditor.EditorApplication.isPlaying = false;
+            UnityEditor.EditorApplication.isPlaying = false;
 #else
-        Application.Quit();
+            Application.Quit();
 #endif
+        });
+    }
+
+    // Toca a saída do menu e só então executa a ação (troca de cena, pedido de run). Sem transição, executa na hora.
+    private void Leave(Action next)
+    {
+        if (transition == null)
+        {
+            next();
+            return;
+        }
+
+        leaving = true;
+        transition.Hide(next);
+    }
+
+    private void ComeBack()
+    {
+        leaving = false;
+        if (transition != null) transition.Show();
     }
 }

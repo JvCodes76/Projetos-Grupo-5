@@ -306,7 +306,8 @@ public class RunEndView : MonoBehaviour
     {
         if (panel != null)
         {
-            panel.SetActive(active);
+            // Com UiTransition no Panel, a tela entra e sai animada; sem ela, só liga e desliga.
+            UiTransition.SetVisible(panel, active);
         }
     }
 }

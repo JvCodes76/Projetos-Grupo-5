@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cdcb2009c767db24d9a48edf32e1641d, type: 3}
   m_Name: UiTheme
   m_EditorClassIdentifier: 
-  version: 2
+  version: 3
   displayFont: {fileID: 11400000, guid: dbbc7fe496260e34ba4a84cabe40bf1f, type: 2}
   punchFont: {fileID: 11400000, guid: c229e4a264d6dcb4288fed92c3cde046, type: 2}
   bodyFont: {fileID: 11400000, guid: 04ce14d78e0e9b845ba77b002cdb8a12, type: 2}
@@ -27,7 +27,7 @@ MonoBehaviour:
   accent: {r: 1, g: 0.18039216, b: 0.53333336, a: 1}
   accentAlt: {r: 0.09803922, g: 0.8901961, b: 1, a: 1}
   highlight: {r: 1, g: 0.9019608, b: 0, a: 1}
-  dim: {r: 0.11764706, g: 0.05490196, b: 0.2901961, a: 0.92156863}
+  dim: {r: 0.11764706, g: 0.05490196, b: 0.2901961, a: 0.72156864}
   sizeHero: 200
   sizeTitle: 120
   sizeItem: 92
@@ -44,3 +44,4 @@ MonoBehaviour:
   cascadeStep: {x: 40, y: -112}
   enterDuration: 0.28
   stagger: 0.07
+  exitDuration: 0.18

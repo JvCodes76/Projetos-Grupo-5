@@ -80,6 +80,9 @@ public class LevelTimer : MonoBehaviour, ITickable
 
         if (Time.frameCount <= ignoreTicksUntilFrame) return;
 
+        // [DEBUG] Timer congelado pelo ModMenu: não avança nem expira (o tempo oficial fica no último valor).
+        if (DevCheats.LevelTimerFrozen) return;
+
         int serial = levelSerial;
         LevelClockTick tick = clock.Tick(ctx.Dt);
 

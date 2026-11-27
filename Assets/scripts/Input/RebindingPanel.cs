@@ -84,7 +84,8 @@ public sealed class RebindingPanel : MonoBehaviour
     {
         // O Esc que cancela uma captura chega no mesmo frame ao "Voltar" (UiBackAction): não fecha o painel junto.
         if (RebindService.IsRebinding || Time.frameCount - lastRebindingFrame <= 1) return;
-        gameObject.SetActive(false);
+        UiTransition.SetVisible(gameObject, false); // saída animada; desliga no fim
+
         if (EventSystem.current != null && opener != null) EventSystem.current.SetSelectedGameObject(opener.gameObject);
     }
 

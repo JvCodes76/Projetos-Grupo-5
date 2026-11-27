@@ -178,6 +178,9 @@ namespace Roguelike.Movement
             s.GrappleStuckTicks = 0;
             s.GrappleStuckRefDistance = Vector2.Distance(BodyCenter, s.GrappleAnchor);
             s.VarJumpTicks = 0;
+            // Só um pulo apertado já preso cancela (RF-33): o que ficou no buffer durante a viagem não tinha como sair e
+            // gastaria o uso sem puxar.
+            s.JumpBuffer.Active = false;
 
             // Teia: segurando o botão quando a ponta prende, balança; senão (e sempre no gancho), puxa.
             if (st.Has(AbilityFlags.WebSwing) && input.IsHeld(ButtonBits.Grapple))

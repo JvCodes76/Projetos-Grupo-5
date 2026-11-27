@@ -15,6 +15,8 @@ public class Minimap : MonoBehaviour
     [SerializeField] private RectTransform playerMarker;
     [Tooltip("Ajusta a proporção do minimapa à da fase (opcional)")]
     [SerializeField] private AspectRatioFitter aspectFitter;
+    [Tooltip("Moldura do minimapa (opcional). Sai animada quando a fase termina, junto com o HUD (UiTransition).")]
+    [SerializeField] private GameObject frame;
 
     [Header("Captura")]
     [Tooltip("Resolução da foto, em pixels por unidade do mundo")]
@@ -47,12 +49,29 @@ public class Minimap : MonoBehaviour
     private void OnEnable()
     {
         EventBus<PlayerSpawned>.Subscribe(HandlePlayerSpawned);
+        EventBus<LevelStarted>.Subscribe(HandleLevelStarted);
+        EventBus<LevelCompleted>.Subscribe(HandleLevelCompleted);
+        EventBus<RunEnded>.Subscribe(HandleRunEnded);
+        EventBus<RunAbandoned>.Subscribe(HandleRunAbandoned);
     }
 
     private void OnDisable()
     {
         EventBus<PlayerSpawned>.Unsubscribe(HandlePlayerSpawned);
+        EventBus<LevelStarted>.Unsubscribe(HandleLevelStarted);
+        EventBus<LevelCompleted>.Unsubscribe(HandleLevelCompleted);
+        EventBus<RunEnded>.Unsubscribe(HandleRunEnded);
+        EventBus<RunAbandoned>.Unsubscribe(HandleRunAbandoned);
     }
+
+    // O minimapa acompanha o HUD: some (animado) quando a tela de resultado ou de fim cobre a fase.
+    private void HandleLevelStarted(LevelStarted evt) => UiTransition.SetVisible(frame, true);
+
+    private void HandleLevelCompleted(LevelCompleted evt) => UiTransition.SetVisible(frame, false);
+
+    private void HandleRunEnded(RunEnded evt) => UiTransition.SetVisible(frame, false);
+
+    private void HandleRunAbandoned(RunAbandoned evt) => UiTransition.SetVisible(frame, false);
 
     private void HandlePlayerSpawned(PlayerSpawned evt)
     {

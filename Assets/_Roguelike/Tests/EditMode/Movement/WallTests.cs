@@ -209,6 +209,22 @@ namespace Roguelike.Tests.Movement
         }
 
         [Test]
+        public void WallJump_WithGravityFlipped_GoesDownWithoutHold()
+        {
+            using var h = InAirNextToWall(0.001f, AbilityFlags.WallJump | AbilityFlags.GravityFlip, vy: 0f);
+            h.Motor.QueueLevelReset(h.Pos, float.NegativeInfinity); // carrega as inversões da fase
+            h.Step(In.None);
+            h.Step(In.Press(ButtonBits.GravityFlip));
+            Assert.Greater(h.S.GravityFlipTicksLeft, 0);
+
+            h.Step(In.Press(ButtonBits.Jump));
+            Assert.IsTrue(h.Happened(MovementEventFlags.WallJumped));
+            Assert.AreEqual(-h.Stats.JumpSpeed, h.Vel.y, 1e-4f, "o wall jump é espelhado como os outros pulos");
+            Assert.AreEqual(-h.Profile.WallJumpHSpeed, h.Vel.x, 1e-4f, "o impulso para longe da parede não muda");
+            Assert.AreEqual(0, h.S.VarJumpTicks);
+        }
+
+        [Test]
         public void WallSlide_FacesTheWall()
         {
             using var h = InAirNextToWall(0.001f);

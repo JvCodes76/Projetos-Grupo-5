@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using Roguelike.Events;
 using Roguelike.Levels;
@@ -47,6 +48,9 @@ public class RunManager : MonoBehaviour
 
     // O próximo carregamento do menu foi pedido por este RunManager (não é abandono da run).
     private bool menuLoadRequested;
+
+    // [DEBUG] Cópia do RunConfig criada pelo ModMenu para começar a run numa fase do meio (null fora disso).
+    private RunConfig debugConfig;
 
     /// <summary>Fase atual da run. Leitura para ferramentas e para o smoke test da 4.2; as views não usam.</summary>
     public RunPhase Phase => flow != null ? flow.Phase : RunPhase.Menu;
@@ -112,26 +116,74 @@ public class RunManager : MonoBehaviour
 
         Instance = null;
         Time.timeScale = 1f;
+        ReleaseDebugConfig();
     }
 
     // ───────────────────────────── Início da run e das fases ─────────────────────────────
 
     private void HandleNewRunRequested(NewRunRequested evt)
     {
-        int seed = runConfig.UseFixedSeed ? runConfig.FixedSeed : Environment.TickCount; // ADR-21
-
-        if (!flow.StartRun(runConfig, seed))
+        if (!StartRun(runConfig))
         {
             LogIgnored(nameof(NewRunRequested));
-            return;
         }
+    }
+
+    private bool StartRun(RunConfig config)
+    {
+        int seed = config.UseFixedSeed ? config.FixedSeed : Environment.TickCount; // ADR-21
+
+        if (!flow.StartRun(config, seed)) return false;
 
         RunState state = flow.State;
         Debug.Log($"[RunManager] - Run iniciada (seed {seed}, {state.LevelCount} fases)");
 
-        EventBus<RunStarted>.Raise(new RunStarted(seed, runConfig));
+        EventBus<RunStarted>.Raise(new RunStarted(seed, config));
         EventBus<PlayerStatsChanged>.Raise(new PlayerStatsChanged(state.Stats.CreateSnapshot()));
         LoadCurrentLevel();
+        return true;
+    }
+
+    // ───────────────────────────── Comandos de debug (ModMenu) ─────────────────────────────
+
+    /// <summary>[DEBUG] Fases da run configurada, na ordem (o ModMenu mapeia cena → índice).</summary>
+    public IReadOnlyList<LevelDefinition> ConfiguredLevels => runConfig != null ? runConfig.Levels : Array.Empty<LevelDefinition>();
+
+    /// <summary>
+    /// [DEBUG] Descarta a run atual (se houver) e começa uma run de teste direto na fase <paramref name="levelIndex"/>
+    /// do RunConfig, com o kit base. Retorna false se o índice for inválido ou já houver uma cena carregando.
+    /// </summary>
+    public bool DebugStartRunAtLevel(int levelIndex)
+    {
+        if (!enabled || levelIndex < 0 || levelIndex >= runConfig.Levels.Count || sceneLoader.IsLoading) return false;
+
+        DebugAbandonRun();
+        ReleaseDebugConfig();
+        RunConfig config = runConfig;
+        if (levelIndex > 0)
+        {
+            debugConfig = runConfig.CreateDebugCopyStartingAt(levelIndex);
+            config = debugConfig;
+        }
+
+        Debug.Log($"[RunManager] - [DEBUG] Run de teste a partir da fase {levelIndex + 1}");
+        return StartRun(config);
+    }
+
+    /// <summary>[DEBUG] Descarta a run atual (views escondem, timer para). Sem run ativa, não faz nada.</summary>
+    public void DebugAbandonRun()
+    {
+        if (flow.Phase == RunPhase.Menu) return;
+
+        Debug.Log($"[RunManager] - [DEBUG] Run descartada pelo ModMenu (fase {flow.Phase})");
+        AbandonRun();
+    }
+
+    private void ReleaseDebugConfig()
+    {
+        if (debugConfig == null) return;
+        Destroy(debugConfig);
+        debugConfig = null;
     }
 
     private void LoadCurrentLevel()

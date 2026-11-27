@@ -373,6 +373,20 @@ namespace Roguelike.Tests.Movement
             Assert.LessOrEqual(ticks, 6);
         }
 
+        // Folga 3: aperto poucos ticks antes de prender. Folga 1: no próprio tick em que a ponta prende.
+        [TestCase(3)]
+        [TestCase(1)]
+        public void JumpPressedBeforeAttach_DoesNotCancelThePull(int ticksLeft)
+        {
+            using var h = WithWall(6f);
+            h.Step(In.Press(ButtonBits.Grapple, x: 1));
+            h.RunUntil(() => h.S.HookTravelTicksLeft == ticksLeft, In.None, 30);
+            h.Step(In.Press(ButtonBits.Jump)); // no ar e sem recurso de pulo: só entraria no buffer
+            h.RunUntil(() => h.Happened(MovementEventFlags.GrappleReleased), In.Hold(ButtonBits.Jump), 120);
+            Assert.AreEqual(GrappleReleaseReason.Launched, h.Ev.GrappleReleaseReason);
+            Assert.AreEqual(0, h.CountEvents(MovementEventFlags.Jumped));
+        }
+
         [Test]
         public void AnchorUpgrade_RefillsAirJumpsOnAttach()
         {

@@ -872,6 +872,7 @@ if (s.GrappleBuffer.Active)
 if (s.GrapplePhase == GrapplePhase.Travel && --s.HookTravelTicksLeft == 0)
 {
     s.GrapplePhase = GrapplePhase.Pull; s.State = MotorStateId.Grapple; s.GrappleTicks = 0;
+    s.JumpBuffer.Active = false;                                         // pulo apertado antes de prender não cancela
     if (st.Has(AbilityFlags.AirJumpRefillOnGrapple)) RefillAirJumps();   // upgrade "Âncora"
     Emit(PlayerGrappleAttached(s.GrappleAnchor));
 }
